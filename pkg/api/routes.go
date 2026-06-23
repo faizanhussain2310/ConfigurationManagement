@@ -52,9 +52,11 @@ func NewRouter(s *store.Store, authCfg *auth.Config, webFS fs.FS) http.Handler {
 		r.Post("/api/rules/import", h.ImportRule)
 	})
 
-	// Batch evaluate (public read)
-	r.Post("/api/evaluate", h.BatchEvaluate)
-
+	// Batch evaluate — opt-in API-key auth (public until first key is created)
+	r.Group(func(r chi.Router) {
+		r.Use(APIKeyOrPublic(s, authCfg))
+		r.Post("/api/evaluate", h.BatchEvaluate)
+	})
 	// Rules CRUD
 	r.Get("/api/rules", h.ListRules)       // public read
 	r.Group(func(r chi.Router) {
@@ -66,10 +68,15 @@ func NewRouter(s *store.Store, authCfg *auth.Config, webFS fs.FS) http.Handler {
 	r.Route("/api/rules/{id}", func(r chi.Router) {
 		// Read endpoints (public)
 		r.Get("/", h.GetRule)
-		r.Post("/evaluate", h.EvaluateRule)
 		r.Get("/history", h.GetEvalHistory)
 		r.Get("/versions", h.ListVersions)
 		r.Get("/export", h.ExportRule)
+
+		// Evaluate — opt-in API-key auth
+		r.Group(func(r chi.Router) {
+			r.Use(APIKeyOrPublic(s, authCfg))
+			r.Post("/evaluate", h.EvaluateRule)
+		})
 
 		// Write endpoints (editor+)
 		r.Group(func(r chi.Router) {
@@ -89,6 +96,15 @@ func NewRouter(s *store.Store, authCfg *auth.Config, webFS fs.FS) http.Handler {
 		r.Post("/api/webhooks", h.CreateWebhook)
 		r.Get("/api/webhooks", h.ListWebhooks)
 		r.Delete("/api/webhooks/{id}", h.DeleteWebhook)
+	})
+
+	// API key management (admin only)
+	r.Group(func(r chi.Router) {
+		r.Use(AuthRequired(authCfg))
+		r.Use(RequireRole("admin"))
+		r.Post("/api/admin/api-keys", h.CreateAPIKey)
+		r.Get("/api/admin/api-keys", h.ListAPIKeys)
+		r.Delete("/api/admin/api-keys/{id}", h.DeleteAPIKey)
 	})
 
 	// SPA fallback: serve static files from embedded web/dist,
