@@ -16,7 +16,7 @@ type Tab = 'editor' | 'test' | 'visual' | 'history'
 type AdminView = 'webhooks' | 'users' | null
 
 function Dashboard() {
-  const { role } = useAuth()
+  const { role, usingDefaultPassword } = useAuth()
   const [environment, setEnvironment] = useState('')
   const { rules, loading, refresh } = useRules(environment)
   const [selectedRule, setSelectedRule] = useState<Rule | null>(null)
@@ -41,6 +41,12 @@ function Dashboard() {
 
   return (
     <div className="layout">
+      {usingDefaultPassword && (
+        <div className="banner-warning" role="alert">
+          You are using the default <code>admin/admin</code> credentials.
+          Create a new admin and delete the default account in the Users panel.
+        </div>
+      )}
       <TopBar
         onImport={() => { refresh(); showToast('Rule imported') }}
         onWebhooks={role === 'admin' ? () => { setAdminView('webhooks'); setSelectedRule(null) } : undefined}

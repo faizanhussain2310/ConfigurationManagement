@@ -1,5 +1,9 @@
 # Arbiter
 
+> **Security:** Arbiter ships with default `admin/admin` credentials. Change them
+> immediately (see [SECURITY.md](SECURITY.md)). In production set `ARBITER_ENV=production`,
+> `ARBITER_JWT_SECRET`, `ARBITER_MASTER_KEY`, and `ARBITER_ALLOWED_ORIGINS`.
+
 **Feature flags and rule engines are the same thing. This is the tool that proves it.**
 
 Arbiter is a unified rule engine and feature flag system. It treats every configuration decision as a decision tree: context in, value out. A feature flag returns `true/false`. A pricing calculator returns `"enterprise"`. A rollout gate returns whether this specific user is in the 25% bucket. Same engine, same API, same dashboard.

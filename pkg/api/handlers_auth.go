@@ -87,9 +87,11 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not authenticated")
 		return
 	}
+	usingDefault := claims.Username == "admin" && h.Store.AdminUsesDefaultPassword(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{
-		"username": claims.Username,
-		"role":     claims.Role,
+		"username":               claims.Username,
+		"role":                   claims.Role,
+		"using_default_password": usingDefault,
 	})
 }
 

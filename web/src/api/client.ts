@@ -98,7 +98,7 @@ export const api = {
       body: JSON.stringify({ username, password }),
     }),
 
-  me: () => request<{ username: string; role: string }>('/auth/me'),
+  me: () => request<{ username: string; role: string; using_default_password?: boolean }>('/auth/me'),
 
   register: (username: string, password: string, role: string) =>
     request<User>('/auth/register', {

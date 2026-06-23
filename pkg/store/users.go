@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 // User represents a user account.
@@ -107,4 +109,14 @@ func (s *Store) UserCount(ctx context.Context) (int, error) {
 	var count int
 	err := s.readDB.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&count)
 	return count, err
+}
+
+// AdminUsesDefaultPassword reports whether the "admin" user still has the seeded
+// password "admin". Used to warn operators to rotate the default credential.
+func (s *Store) AdminUsesDefaultPassword(ctx context.Context) bool {
+	u, err := s.GetUserByUsername(ctx, "admin")
+	if err != nil {
+		return false
+	}
+	return bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte("admin")) == nil
 }
