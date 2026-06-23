@@ -27,20 +27,27 @@ func Evaluate(treeJSON json.RawMessage, ctx map[string]any, ruleID string, defau
 		var defVal any
 		if err := json.Unmarshal(defaultValue, &defVal); err == nil {
 			return EvalResult{
-				Value:   defVal,
-				Path:    path,
-				Default: true,
-				Elapsed: time.Since(start).String(),
+				Value:         defVal,
+				Path:          path,
+				Default:       true,
+				Reason:        ReasonDefaultValue,
+				ReasonMessage: "returned configured default_value",
+				Elapsed:       time.Since(start).String(),
 			}
 		}
 	}
 
-	return EvalResult{
+	result := EvalResult{
 		Value:   value,
 		Path:    path,
 		Default: isDefault,
 		Elapsed: time.Since(start).String(),
 	}
+	if isDefault {
+		result.Reason = ReasonTreeIncomplete
+		result.ReasonMessage = "evaluation reached an incomplete branch"
+	}
+	return result
 }
 
 // evalNode recursively evaluates a single node. Returns the value and whether

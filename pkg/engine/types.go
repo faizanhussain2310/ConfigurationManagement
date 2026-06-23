@@ -178,13 +178,26 @@ func (n *Node) IsLeaf() bool {
 	return n.HasValue
 }
 
+// Reason codes for EvalResult. These are machine-readable; reserve Path for the
+// tree-traversal trail only (do not embed operational strings in Path).
+const (
+	ReasonOutsideSchedule = "OUTSIDE_SCHEDULE"
+	ReasonChildNotFound   = "CHILD_NOT_FOUND"
+	ReasonNestedComposite = "NESTED_COMPOSITE_UNSUPPORTED"
+	ReasonTreeIncomplete  = "TREE_INCOMPLETE"
+	ReasonTypeMismatch    = "TYPE_MISMATCH"
+	ReasonDefaultValue    = "DEFAULT_VALUE"
+)
+
 // EvalResult is the output of evaluating a rule against a context.
 type EvalResult struct {
-	Value   any      `json:"value"`
-	Path    []string `json:"path"`
-	Default bool     `json:"default"`
-	Error   string   `json:"error,omitempty"`
-	Elapsed string   `json:"elapsed"`
+	Value         any      `json:"value"`
+	Path          []string `json:"path"`
+	Default       bool     `json:"default"`
+	Error         string   `json:"error,omitempty"`
+	Elapsed       string   `json:"elapsed"`
+	Reason        string   `json:"reason,omitempty"`         // machine-readable code (see Reason* consts)
+	ReasonMessage string   `json:"reason_message,omitempty"` // human-readable explanation
 }
 
 // EvalHistoryEntry is a stored evaluation record.

@@ -22,7 +22,8 @@ func ClearRegexCache() {
 	regexMu.Unlock()
 }
 
-// getCompiledRegex returns a compiled regex from cache or compiles and caches it.
+// getCompiledRegex returns a compiled regex from cache, compiling once under a
+// double-checked lock so concurrent first-callers don't each compile and overwrite.
 func getCompiledRegex(pattern string) (*regexp.Regexp, error) {
 	regexMu.RLock()
 	if re, ok := regexCache[pattern]; ok {
@@ -31,15 +32,17 @@ func getCompiledRegex(pattern string) (*regexp.Regexp, error) {
 	}
 	regexMu.RUnlock()
 
+	regexMu.Lock()
+	defer regexMu.Unlock()
+	// Second check: another goroutine may have compiled while we waited for the lock.
+	if re, ok := regexCache[pattern]; ok {
+		return re, nil
+	}
 	re, err := regexp.Compile(pattern)
 	if err != nil {
 		return nil, err
 	}
-
-	regexMu.Lock()
 	regexCache[pattern] = re
-	regexMu.Unlock()
-
 	return re, nil
 }
 
@@ -73,13 +76,17 @@ func EvalOperator(op string, fieldValue any, condValue any, ruleID string) bool 
 	case "neq":
 		return !evalEq(fieldValue, condValue)
 	case "gt":
-		return evalNumericCompare(fieldValue, condValue) > 0
+		cmp, ok := evalNumericCompare(fieldValue, condValue)
+		return ok && cmp > 0
 	case "gte":
-		return evalNumericCompare(fieldValue, condValue) >= 0
+		cmp, ok := evalNumericCompare(fieldValue, condValue)
+		return ok && cmp >= 0
 	case "lt":
-		return evalNumericCompare(fieldValue, condValue) < 0
+		cmp, ok := evalNumericCompare(fieldValue, condValue)
+		return ok && cmp < 0
 	case "lte":
-		return evalNumericCompare(fieldValue, condValue) <= 0
+		cmp, ok := evalNumericCompare(fieldValue, condValue)
+		return ok && cmp <= 0
 	case "in":
 		return evalIn(fieldValue, condValue)
 	case "nin":
@@ -125,20 +132,22 @@ func evalEq(a, b any) bool {
 	return false
 }
 
-// evalNumericCompare returns -1, 0, or 1 for a < b, a == b, a > b.
-func evalNumericCompare(a, b any) int {
+// evalNumericCompare returns (-1|0|1, true) for a<b, a==b, a>b. The bool is false
+// when either operand is not numeric — callers MUST fail the comparison in that case
+// rather than treating it as "equal".
+func evalNumericCompare(a, b any) (int, bool) {
 	fa, aOk := toFloat64(a)
 	fb, bOk := toFloat64(b)
 	if !aOk || !bOk {
-		return 0
+		return 0, false
 	}
 	if fa < fb {
-		return -1
+		return -1, true
 	}
 	if fa > fb {
-		return 1
+		return 1, true
 	}
-	return 0
+	return 0, true
 }
 
 // evalIn checks if fieldValue is in the condValue array.

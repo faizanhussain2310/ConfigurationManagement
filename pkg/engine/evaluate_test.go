@@ -324,3 +324,26 @@ func TestValidateCombinatorMaxConditions(t *testing.T) {
 		t.Error("expected error for >10 conditions")
 	}
 }
+
+func TestEvaluateIncompleteTreeSetsReason(t *testing.T) {
+	// Branch node missing "then" → TREE_INCOMPLETE.
+	tree := []byte(`{"condition":{"field":"x","op":"eq","value":1}}`)
+	res := Evaluate(tree, map[string]any{"x": 1}, "r1", nil)
+	if res.Reason != ReasonTreeIncomplete {
+		t.Fatalf("expected reason %q, got %q", ReasonTreeIncomplete, res.Reason)
+	}
+	if !res.Default {
+		t.Fatal("expected default true")
+	}
+}
+
+func TestEvaluateDefaultValueSetsReason(t *testing.T) {
+	tree := []byte(`{"condition":{"field":"x","op":"eq","value":1}}`)
+	res := Evaluate(tree, map[string]any{"x": 1}, "r1", []byte(`"fallback"`))
+	if res.Reason != ReasonDefaultValue {
+		t.Fatalf("expected reason %q, got %q", ReasonDefaultValue, res.Reason)
+	}
+	if res.Value != "fallback" {
+		t.Fatalf("expected fallback value, got %v", res.Value)
+	}
+}

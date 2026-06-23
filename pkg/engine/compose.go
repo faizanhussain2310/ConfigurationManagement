@@ -14,10 +14,12 @@ type ComposeConfig struct {
 
 // CompositeResult is the output of evaluating a composite rule.
 type CompositeResult struct {
-	Value   any                `json:"value"`
-	Results []CompositeChild   `json:"results"`
-	Default bool               `json:"default"`
-	Elapsed string             `json:"elapsed"`
+	Value         any              `json:"value"`
+	Results       []CompositeChild `json:"results"`
+	Default       bool             `json:"default"`
+	Elapsed       string           `json:"elapsed"`
+	Reason        string           `json:"reason,omitempty"`
+	ReasonMessage string           `json:"reason_message,omitempty"`
 }
 
 // CompositeChild is the result of one child rule in a composite evaluation.
