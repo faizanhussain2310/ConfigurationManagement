@@ -29,19 +29,35 @@ type Config struct {
 	TokenDuration time.Duration
 }
 
-// NewConfig creates auth config. Generates a random secret if none provided.
-func NewConfig(secret string) *Config {
+// NewConfigWithEnv creates auth config. In production ("production"), an empty
+// secret is a fatal misconfiguration (returns error) because a random per-boot
+// secret invalidates all tokens on every restart. In any other environment an
+// empty secret generates a random one with a warning logged by the caller.
+func NewConfigWithEnv(secret, environment string) (*Config, error) {
 	var secretBytes []byte
 	if secret != "" {
 		secretBytes = []byte(secret)
 	} else {
+		if environment == "production" {
+			return nil, errors.New("ARBITER_JWT_SECRET is required when ARBITER_ENV=production")
+		}
 		secretBytes = make([]byte, 32)
-		rand.Read(secretBytes)
+		if _, err := rand.Read(secretBytes); err != nil {
+			return nil, err
+		}
 	}
 	return &Config{
 		JWTSecret:     secretBytes,
 		TokenDuration: 24 * time.Hour,
-	}
+	}, nil
+}
+
+// NewConfig is the backward-compatible constructor used by tests and the WASM
+// build. It never fails: an empty secret generates a random one. Production code
+// should call NewConfigWithEnv.
+func NewConfig(secret string) *Config {
+	cfg, _ := NewConfigWithEnv(secret, "development")
+	return cfg
 }
 
 // HashPassword hashes a plain-text password with bcrypt.

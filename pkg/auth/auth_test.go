@@ -94,3 +94,34 @@ func TestGenerateWebhookSecret(t *testing.T) {
 		t.Errorf("expected 32 hex chars, got %d", len(s))
 	}
 }
+
+func TestNewConfigWithEnv_ProductionRequiresSecret(t *testing.T) {
+	// Empty secret in production must return an error.
+	cfg, err := NewConfigWithEnv("", "production")
+	if err == nil {
+		t.Fatal("expected error when secret empty in production, got nil")
+	}
+	if cfg != nil {
+		t.Fatalf("expected nil config on error, got %#v", cfg)
+	}
+}
+
+func TestNewConfigWithEnv_DevelopmentGeneratesSecret(t *testing.T) {
+	cfg, err := NewConfigWithEnv("", "development")
+	if err != nil {
+		t.Fatalf("development should not error on empty secret: %v", err)
+	}
+	if len(cfg.JWTSecret) != 32 {
+		t.Fatalf("expected 32-byte generated secret, got %d bytes", len(cfg.JWTSecret))
+	}
+}
+
+func TestNewConfigWithEnv_ExplicitSecretAlwaysOK(t *testing.T) {
+	cfg, err := NewConfigWithEnv("my-secret", "production")
+	if err != nil {
+		t.Fatalf("explicit secret must be accepted in production: %v", err)
+	}
+	if string(cfg.JWTSecret) != "my-secret" {
+		t.Fatalf("secret not honored, got %q", string(cfg.JWTSecret))
+	}
+}

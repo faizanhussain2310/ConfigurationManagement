@@ -27,8 +27,12 @@ func main() {
 		port = "8080"
 	}
 
-	// JWT secret from env or auto-generated
+	// JWT secret + environment. In production an empty secret is fatal.
 	jwtSecret := os.Getenv("ARBITER_JWT_SECRET")
+	environment := os.Getenv("ARBITER_ENV")
+	if environment == "" {
+		environment = "development"
+	}
 
 	// Open database
 	s, err := store.New(dbPath)
@@ -48,8 +52,13 @@ func main() {
 	}
 
 	// Auth config
-	authCfg := auth.NewConfig(jwtSecret)
-
+	authCfg, err := auth.NewConfigWithEnv(jwtSecret, environment)
+	if err != nil {
+		log.Fatalf("auth config: %v", err)
+	}
+	if jwtSecret == "" {
+		log.Println("WARN: ARBITER_JWT_SECRET not set — tokens will NOT survive a restart")
+	}
 	// Create router with embedded web assets
 	webFS := getWebFS()
 	router := api.NewRouter(s, authCfg, webFS)
