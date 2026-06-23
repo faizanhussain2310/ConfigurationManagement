@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -20,18 +21,40 @@ func Logger(next http.Handler) http.Handler {
 	})
 }
 
-// CORS adds permissive CORS headers for development.
+// CORS adds CORS headers. If ARBITER_ALLOWED_ORIGINS is set (comma-separated), only
+// matching origins are echoed back. If unset, falls back to "*" (dev convenience).
 func CORS(next http.Handler) http.Handler {
+	allowed := parseAllowedOrigins(os.Getenv("ARBITER_ALLOWED_ORIGINS"))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
+		origin := r.Header.Get("Origin")
+		if len(allowed) == 0 {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+		} else if origin != "" && allowed[origin] {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Vary", "Origin")
+		}
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key")
 		if r.Method == "OPTIONS" {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func parseAllowedOrigins(env string) map[string]bool {
+	env = strings.TrimSpace(env)
+	if env == "" {
+		return nil
+	}
+	m := map[string]bool{}
+	for _, o := range strings.Split(env, ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			m[o] = true
+		}
+	}
+	return m
 }
 
 // MaxBodySize limits request body to 1MB.
