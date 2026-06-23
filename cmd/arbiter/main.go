@@ -11,6 +11,7 @@ import (
 
 	"github.com/faizanhussain/arbiter/pkg/api"
 	"github.com/faizanhussain/arbiter/pkg/auth"
+	"github.com/faizanhussain/arbiter/pkg/crypto"
 	"github.com/faizanhussain/arbiter/pkg/store"
 )
 
@@ -40,6 +41,18 @@ func main() {
 		log.Fatalf("Failed to open database: %v", err)
 	}
 	defer s.Close()
+
+	// Optional encryption-at-rest key for secret columns.
+	if mk := os.Getenv("ARBITER_MASTER_KEY"); mk != "" {
+		key, err := crypto.ParseMasterKey(mk)
+		if err != nil {
+			log.Fatalf("ARBITER_MASTER_KEY: %v", err)
+		}
+		s.SetMasterKey(key)
+		log.Println("Encryption at rest: ENABLED (webhook secrets)")
+	} else {
+		log.Println("WARN: ARBITER_MASTER_KEY not set — webhook secrets stored in plaintext")
+	}
 
 	// Seed example rules on first run
 	if err := s.Seed(context.Background()); err != nil {

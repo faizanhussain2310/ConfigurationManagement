@@ -3,7 +3,10 @@ package store
 import (
 	"context"
 	"database/sql"
+	"log"
 	"time"
+
+	"github.com/faizanhussain/arbiter/pkg/crypto"
 )
 
 // Webhook represents a webhook subscription.
@@ -19,9 +22,10 @@ type Webhook struct {
 // CreateWebhook inserts a new webhook subscription.
 func (s *Store) CreateWebhook(ctx context.Context, url, events, secret string) (*Webhook, error) {
 	now := time.Now().UTC()
+	stored := s.encryptSecret(secret)
 	result, err := s.writeDB.ExecContext(ctx,
 		`INSERT INTO webhook_subscriptions (url, events, secret, active, created_at) VALUES (?, ?, ?, 1, ?)`,
-		url, events, secret, now,
+		url, events, stored, now,
 	)
 	if err != nil {
 		return nil, err
@@ -31,7 +35,7 @@ func (s *Store) CreateWebhook(ctx context.Context, url, events, secret string) (
 		ID:        int(id),
 		URL:       url,
 		Events:    events,
-		Secret:    secret,
+		Secret:    secret, // return plaintext usable value
 		Active:    true,
 		CreatedAt: now,
 	}, nil
@@ -54,6 +58,9 @@ func (s *Store) ListWebhooks(ctx context.Context) ([]Webhook, error) {
 			return nil, err
 		}
 		h.Active = active == 1
+		if h.Secret != "" {
+			h.Secret = "********" // never expose secrets in the list view
+		}
 		hooks = append(hooks, h)
 	}
 	if hooks == nil {
@@ -80,9 +87,25 @@ func (s *Store) GetActiveWebhooks(ctx context.Context, event string) ([]Webhook,
 			return nil, err
 		}
 		h.Active = active == 1
+		h.Secret = s.decryptSecret(h.Secret) // decrypt for HMAC signing
 		hooks = append(hooks, h)
 	}
 	return hooks, rows.Err()
+}
+
+// GetWebhookByID returns a single webhook with its decrypted secret (for delivery).
+func (s *Store) GetWebhookByID(ctx context.Context, id int) (*Webhook, error) {
+	var h Webhook
+	var active int
+	err := s.readDB.QueryRowContext(ctx,
+		`SELECT id, url, events, secret, active, created_at FROM webhook_subscriptions WHERE id = ?`, id).
+		Scan(&h.ID, &h.URL, &h.Events, &h.Secret, &active, &h.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	h.Active = active == 1
+	h.Secret = s.decryptSecret(h.Secret)
+	return &h, nil
 }
 
 // DeleteWebhook removes a webhook subscription.
@@ -97,4 +120,49 @@ func (s *Store) DeleteWebhook(ctx context.Context, id int) error {
 		return sql.ErrNoRows
 	}
 	return nil
+}
+
+// encryptSecret encrypts a webhook secret if a master key is configured.
+// Falls back to plaintext (with a WARN) when no key is set.
+func (s *Store) encryptSecret(plaintext string) string {
+	if plaintext == "" {
+		return ""
+	}
+	if s.masterKey == nil {
+		log.Println("WARN: ARBITER_MASTER_KEY not set — webhook secret stored in PLAINTEXT (GAP-002)")
+		return plaintext
+	}
+	ct, err := crypto.Encrypt(s.masterKey, plaintext)
+	if err != nil {
+		log.Printf("WARN: webhook secret encryption failed, storing plaintext: %v", err)
+		return plaintext
+	}
+	// Prefix marks a value as ciphertext so decryptSecret knows to decrypt.
+	return "enc:" + ct
+}
+
+// decryptSecret reverses encryptSecret. Values without the "enc:" prefix are
+// returned as-is (legacy plaintext rows).
+func (s *Store) decryptSecret(stored string) string {
+	const prefix = "enc:"
+	if len(stored) < len(prefix) || stored[:len(prefix)] != prefix {
+		return stored // legacy plaintext
+	}
+	if s.masterKey == nil {
+		log.Println("WARN: encrypted webhook secret found but ARBITER_MASTER_KEY not set")
+		return ""
+	}
+	pt, err := crypto.Decrypt(s.masterKey, stored[len(prefix):])
+	if err != nil {
+		log.Printf("WARN: webhook secret decryption failed: %v", err)
+		return ""
+	}
+	return pt
+}
+
+// RawWebhookSecretForTest reads the raw secret column (test/diagnostic use only).
+func (s *Store) RawWebhookSecretForTest(ctx context.Context, id int) string {
+	var raw string
+	_ = s.readDB.QueryRowContext(ctx, `SELECT secret FROM webhook_subscriptions WHERE id = ?`, id).Scan(&raw)
+	return raw
 }

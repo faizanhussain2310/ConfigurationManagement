@@ -22,6 +22,10 @@ type Store struct {
 	// Per-rule counters for eval history pruning.
 	// Every 100th insert triggers a prune to keep max 1000 entries per rule.
 	pruneCounters sync.Map // map[string]*atomic.Int64
+
+	// MasterKey, when non-nil (32 bytes), enables AES-256-GCM encryption of
+	// secret columns (currently webhook secrets). Nil => plaintext fallback.
+	masterKey []byte
 }
 
 // New opens a SQLite database and runs migrations.
@@ -40,7 +44,21 @@ func New(dbPath string) (*Store, error) {
 	}
 	readDB.SetMaxOpenConns(4)
 
-	// Run PRAGMAs on both pools
+	// Run PRAGMAs on both pools.
+	//
+	// busy_timeout = 5000: tells SQLite to wait up to 5 s before returning
+	// SQLITE_BUSY when it cannot acquire a lock. Within a single Go process
+	// this never fires — writeDB has max 1 connection, so database/sql
+	// serialises writers via its internal channel before any goroutine
+	// touches SQLite. The timeout only matters if a second OS process
+	// (another Arbiter instance, sqlite3 CLI, migration tool) holds a write
+	// lock on the same file simultaneously.
+	//
+	// _txlock=immediate (set in the DSN above): issues BEGIN IMMEDIATE
+	// instead of BEGIN DEFERRED, so the write lock is acquired at transaction
+	// start rather than at the first write statement. Both modes result in
+	// zero committed data on contention; IMMEDIATE just fails fast before
+	// any reads or application logic have been executed.
 	for _, db := range []*sql.DB{writeDB, readDB} {
 		for _, pragma := range []string{
 			"PRAGMA journal_mode = WAL",
@@ -532,6 +550,12 @@ func (s *Store) RuleExists(ctx context.Context, id string) (bool, error) {
 	var count int
 	err := s.readDB.QueryRowContext(ctx, `SELECT COUNT(*) FROM rules WHERE id = ?`, id).Scan(&count)
 	return count > 0, err
+}
+
+// SetMasterKey configures the encryption key for secret columns. Pass nil to keep
+// plaintext behavior. Must be 32 bytes when non-nil.
+func (s *Store) SetMasterKey(key []byte) {
+	s.masterKey = key
 }
 
 // --- Import Support ---
