@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arbiter — Component Deep Dive</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #222535;
+    --border: #2e3250;
+    --accent: #6c63ff;
+    --accent2: #00d4aa;
+    --accent3: #ff6b6b;
+    --accent4: #ffa94d;
+    --text: #e8e9f3;
+    --muted: #7b7f9e;
+    --code-bg: #12141e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  header {
+    background: linear-gradient(135deg, #1a1d27 0%, #12141e 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 32px 48px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  header h1 { font-size: 1.8rem; font-weight: 700; color: var(--accent); }
+  header p { color: var(--muted); margin-top: 4px; }
+  nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 48px;
+    display: flex; gap: 24px; flex-wrap: wrap;
+    position: sticky; top: 89px; z-index: 99;
+  }
+  nav a {
+    color: var(--muted); text-decoration: none; font-size: 0.85rem;
+    padding: 4px 10px; border-radius: 6px; transition: all 0.2s;
+  }
+  nav a:hover { color: var(--text); background: var(--surface2); }
+  main { max-width: 1200px; margin: 0 auto; padding: 48px; }
+  section { margin-bottom: 64px; }
+  h2 {
+    font-size: 1.5rem; font-weight: 700;
+    border-left: 4px solid var(--accent);
+    padding-left: 16px; margin-bottom: 24px;
+  }
+  h3 { font-size: 1.1rem; font-weight: 600; color: var(--accent2); margin: 24px 0 12px; }
+  h4 { font-size: 0.95rem; font-weight: 600; color: var(--accent4); margin: 16px 0 8px; }
+  p { color: var(--muted); margin-bottom: 12px; }
+  strong { color: var(--text); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .tag {
+    display: inline-block;
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em;
+    padding: 2px 8px; border-radius: 4px; text-transform: uppercase;
+    margin-right: 6px; margin-bottom: 4px;
+  }
+  .tag-go { background: #00acd7; color: #000; }
+  .tag-sql { background: #336791; color: #fff; }
+  .tag-react { background: #61dafb22; color: #61dafb; border: 1px solid #61dafb44; }
+  .tag-wasm { background: #7b54de22; color: #a78bfa; border: 1px solid #7b54de44; }
+  .tag-auth { background: #ff6b6b22; color: #ff6b6b; border: 1px solid #ff6b6b44; }
+  .tag-api { background: #00d4aa22; color: #00d4aa; border: 1px solid #00d4aa44; }
+  .tag-engine { background: #ffa94d22; color: #ffa94d; border: 1px solid #ffa94d44; }
+
+  code {
+    background: var(--code-bg);
+    color: #a78bfa;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.85em;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    overflow-x: auto;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.85rem;
+    line-height: 1.7;
+    margin: 16px 0;
+  }
+  pre .kw { color: #7c6aff; }
+  pre .str { color: #98d982; }
+  pre .num { color: #ffa94d; }
+  pre .cm { color: #5a6080; font-style: italic; }
+  pre .fn { color: #61dafb; }
+  pre .type { color: #ff9f43; }
+
+  /* Tree diagram */
+  .tree-diagram {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px;
+    margin: 20px 0;
+    display: flex;
+    justify-content: center;
+  }
+  .tree-node {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+  .tree-box {
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    text-align: center;
+    min-width: 140px;
+  }
+  .tree-branch { background: #6c63ff22; border: 2px solid #6c63ff; color: #a78bfa; }
+  .tree-leaf-true { background: #00d4aa22; border: 2px solid #00d4aa; color: #00d4aa; }
+  .tree-leaf-false { background: #ff6b6b22; border: 2px solid #ff6b6b; color: #ff6b6b; }
+  .tree-children {
+    display: flex;
+    gap: 40px;
+    margin-top: 0;
+    position: relative;
+    padding-top: 40px;
+  }
+  .tree-children::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 1px; height: 40px;
+    background: var(--border);
+  }
+  .tree-child {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+  .tree-child::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 1px; height: 20px;
+    background: var(--border);
+  }
+  .tree-label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-bottom: 8px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+  .connector-line {
+    position: absolute;
+    top: 20px; left: 0; right: 0;
+    height: 1px;
+    background: var(--border);
+  }
+  .tree-children-wrap {
+    position: relative;
+    padding-top: 40px;
+  }
+  .tree-children-wrap::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 1px; height: 40px;
+    background: var(--border);
+  }
+
+  /* File map */
+  .file-map {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    line-height: 1.8;
+  }
+  .file-map .dir { color: #61dafb; font-weight: 600; }
+  .file-map .file { color: var(--text); }
+  .file-map .comment { color: var(--muted); font-style: italic; }
+  .file-map .indent { padding-left: 24px; }
+  .file-map .indent2 { padding-left: 48px; }
+  .file-map .indent3 { padding-left: 72px; }
+
+  /* Operators table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    margin: 16px 0;
+  }
+  th {
+    background: var(--surface2);
+    color: var(--muted);
+    text-align: left;
+    padding: 10px 16px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+  td:first-child code { color: var(--accent2); font-weight: 700; }
+
+  /* Schema */
+  .schema-table { margin: 16px 0; }
+  .schema-table td:nth-child(2) code { color: #ffa94d; }
+  .schema-table td:nth-child(3) { color: var(--muted); font-size: 0.8rem; }
+
+  /* Role diagram */
+  .role-row {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin: 12px 0;
+  }
+  .role-badge {
+    padding: 8px 20px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    min-width: 80px;
+    text-align: center;
+  }
+  .role-admin { background: #ff6b6b22; border: 1px solid #ff6b6b; color: #ff6b6b; }
+  .role-editor { background: #ffa94d22; border: 1px solid #ffa94d; color: #ffa94d; }
+  .role-viewer { background: #00d4aa22; border: 1px solid #00d4aa; color: #00d4aa; }
+  .role-desc { color: var(--muted); font-size: 0.85rem; }
+
+  /* Endpoint list */
+  .endpoint {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.85rem;
+  }
+  .endpoint:last-child { border-bottom: none; }
+  .method {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    min-width: 48px;
+    text-align: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .get { background: #00d4aa22; color: #00d4aa; border: 1px solid #00d4aa44; }
+  .post { background: #6c63ff22; color: #a78bfa; border: 1px solid #6c63ff44; }
+  .put { background: #ffa94d22; color: #ffa94d; border: 1px solid #ffa94d44; }
+  .del { background: #ff6b6b22; color: #ff6b6b; border: 1px solid #ff6b6b44; }
+  .endpoint-path { color: var(--text); font-family: monospace; }
+  .endpoint-desc { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+  .endpoint-auth {
+    font-size: 0.65rem; padding: 1px 6px; border-radius: 3px;
+    font-weight: 700; letter-spacing: 0.04em;
+    flex-shrink: 0; margin-top: 4px;
+  }
+  .auth-public { background: #ffffff11; color: var(--muted); }
+  .auth-editor { background: #ffa94d22; color: #ffa94d; }
+  .auth-admin { background: #ff6b6b22; color: #ff6b6b; }
+
+  /* Callout */
+  .callout {
+    border-left: 4px solid var(--accent);
+    background: #6c63ff11;
+    padding: 16px 20px;
+    border-radius: 0 8px 8px 0;
+    margin: 16px 0;
+    font-size: 0.9rem;
+  }
+  .callout.warn { border-color: var(--accent4); background: #ffa94d11; }
+  .callout.success { border-color: var(--accent2); background: #00d4aa11; }
+  .callout.danger { border-color: var(--accent3); background: #ff6b6b11; }
+
+  /* Chip list */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .chip {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  /* Strategy cards */
+  .strategy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+  @media(max-width: 700px) { .strategy-grid { grid-template-columns: 1fr; } }
+
+  .section-divider {
+    height: 1px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    margin: 48px 0;
+    opacity: 0.4;
+  }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.8rem;
+    padding: 32px;
+    border-top: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Arbiter — Component Deep Dive</h1>
+  <p>Detailed breakdown of every package, module, and subsystem</p>
+</header>
+
+<nav>
+  <a href="#engine">Engine</a>
+  <a href="#store">Store</a>
+  <a href="#api">API</a>
+  <a href="#auth">Auth</a>
+  <a href="#webhooks">Webhooks</a>
+  <a href="#frontend">Frontend</a>
+  <a href="#wasm">WASM</a>
+  <a href="#sdk">SDK</a>
+  <a href="#schema">DB Schema</a>
+  <a href="#operators">Operators</a>
+  <a href="#rules">Rule Types</a>
+</nav>
+
+<main>
+
+<!-- ===================== ENGINE ===================== -->
+<section id="engine">
+  <h2>pkg/engine — The Core Rule Engine</h2>
+  <p>Pure logic, zero I/O. This package can be imported anywhere without pulling in HTTP or SQLite. It has no external dependencies.</p>
+
+  <div class="file-map">
+    <div><span class="dir">pkg/engine/</span></div>
+    <div class="indent"><span class="file">types.go</span> <span class="comment">— Rule, Node, Condition, EvalResult structs</span></div>
+    <div class="indent"><span class="file">evaluate.go</span> <span class="comment">— Tree walker, tree traversal logic</span></div>
+    <div class="indent"><span class="file">operators.go</span> <span class="comment">— 10 operators: eq, neq, gt, gte, lt, lte, in, nin, regex, pct</span></div>
+    <div class="indent"><span class="file">compose.go</span> <span class="comment">— Composite rule strategies + DFS cycle detection</span></div>
+    <div class="indent"><span class="file">validate.go</span> <span class="comment">— Validation: depth ≤ 20, max 10 conditions, operator value checks</span></div>
+    <div class="indent"><span class="file">context.go</span> <span class="comment">— Dot-notation field extraction from context maps</span></div>
+  </div>
+
+  <h3>Data Model</h3>
+
+  <div class="card-grid">
+    <div class="card">
+      <h4>Rule</h4>
+      <p>Top-level entity. Has an ID, name, type, version, and the <code>tree</code> (raw JSON). Also carries metadata: status, environment, schedule window (<code>active_from</code> / <code>active_until</code>).</p>
+    </div>
+    <div class="card">
+      <h4>Node</h4>
+      <p>Either a <strong>branch</strong> (has <code>condition</code>, <code>then</code>, <code>else</code>) or a <strong>leaf</strong> (has <code>value</code>). Custom <code>UnmarshalJSON</code> handles falsy values like <code>false</code>, <code>0</code>, <code>""</code> correctly — Go's omitempty would silently drop them.</p>
+    </div>
+    <div class="card">
+      <h4>Condition</h4>
+      <p>Either a single comparison (<code>field</code> + <code>op</code> + <code>value</code>) or a logical group (<code>combinator</code> = AND/OR + <code>conditions[]</code>). Groups can nest but max depth is 3.</p>
+    </div>
+    <div class="card">
+      <h4>EvalResult</h4>
+      <p>Contains: <code>value</code> (the output), <code>path[]</code> (human-readable trace of every decision), <code>default</code> bool (whether fallback fired), <code>elapsed</code> string.</p>
+    </div>
+  </div>
+
+  <h3>How Evaluation Works</h3>
+  <p>The evaluator walks the tree recursively. At each branch node, it evaluates the condition, then follows the matching branch. At a leaf, it returns the value. The path array records every decision.</p>
+
+  <div class="tree-diagram">
+    <div style="display:flex; flex-direction:column; align-items:center; gap:0;">
+      <div class="tree-box tree-branch">Branch Node<br><small style="font-weight:400; color:var(--muted)">employees &gt;= 100?</small></div>
+      <div style="display:flex; gap:80px; padding-top:32px; position:relative;">
+        <div style="position:absolute; top:0; left:50%; width:1px; height:32px; background:var(--border); transform:translateX(-50%);"></div>
+        <div style="position:absolute; top:32px; left:calc(25%); right:calc(25%); height:1px; background:var(--border);"></div>
+        <div style="display:flex; flex-direction:column; align-items:center; gap:0;">
+          <div style="width:1px; height:20px; background:var(--border);"></div>
+          <div style="font-size:0.7rem; color:var(--muted); margin-bottom:6px; font-weight:700;">THEN (true)</div>
+          <div class="tree-box tree-leaf-true">Leaf<br><small>value: "enterprise"</small></div>
+        </div>
+        <div style="display:flex; flex-direction:column; align-items:center; gap:0;">
+          <div style="width:1px; height:20px; background:var(--border);"></div>
+          <div style="font-size:0.7rem; color:var(--muted); margin-bottom:6px; font-weight:700;">ELSE (false)</div>
+          <div class="tree-box tree-branch">Branch Node<br><small style="font-weight:400; color:var(--muted)">employees &gt;= 10?</small></div>
+          <div style="display:flex; gap:40px; padding-top:24px; position:relative;">
+            <div style="position:absolute; top:0; left:50%; width:1px; height:24px; background:var(--border); transform:translateX(-50%);"></div>
+            <div style="position:absolute; top:24px; left:calc(15%); right:calc(15%); height:1px; background:var(--border);"></div>
+            <div style="display:flex; flex-direction:column; align-items:center;">
+              <div style="width:1px; height:12px; background:var(--border);"></div>
+              <div style="font-size:0.65rem; color:var(--muted); margin-bottom:4px; font-weight:700;">THEN</div>
+              <div class="tree-box tree-leaf-true" style="min-width:100px; padding:6px 12px; font-size:0.78rem;">Leaf<br><small>value: "team"</small></div>
+            </div>
+            <div style="display:flex; flex-direction:column; align-items:center;">
+              <div style="width:1px; height:12px; background:var(--border);"></div>
+              <div style="font-size:0.65rem; color:var(--muted); margin-bottom:4px; font-weight:700;">ELSE</div>
+              <div class="tree-box tree-leaf-false" style="min-width:100px; padding:6px 12px; font-size:0.78rem;">Leaf<br><small>value: "starter"</small></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p style="text-align:center; font-size:0.8rem; color:var(--muted); margin-top:8px;">Example: pricing_tier decision tree. Context: <code>{"employees": 5}</code> → follows ELSE → ELSE → returns <code>"starter"</code></p>
+
+  <h3>Context Field Extraction</h3>
+  <p>The <code>context.go</code> file handles dot-notation field access. If a condition references <code>user.subscription.plan</code>, it walks the nested map step by step. This means your evaluation context can be a deeply nested JSON object.</p>
+  <pre><code><span class="cm">// context: {"user": {"country": "US", "age": 28}}</span>
+<span class="cm">// field: "user.country" → extracts "US"</span>
+<span class="cm">// field: "user.age"     → extracts 28</span></code></pre>
+
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ===================== OPERATORS ===================== -->
+<section id="operators">
+  <h2>Operators Reference</h2>
+  <p>10 operators in <code>pkg/engine/operators.go</code>. All operators receive the extracted field value and the expected value from the rule definition.</p>
+
+  <table>
+    <thead>
+      <tr><th>Operator</th><th>Type</th><th>Description</th><th>Example</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>eq</code></td><td>Equality</td>
+        <td>Strict equality. Works for strings, numbers, booleans.</td>
+        <td><code>plan eq "pro"</code></td>
+      </tr>
+      <tr>
+        <td><code>neq</code></td><td>Inequality</td>
+        <td>Not equal to.</td>
+        <td><code>status neq "disabled"</code></td>
+      </tr>
+      <tr>
+        <td><code>gt</code></td><td>Numeric</td>
+        <td>Greater than. Handles float64, int, json.Number.</td>
+        <td><code>employees gt 100</code></td>
+      </tr>
+      <tr>
+        <td><code>gte</code></td><td>Numeric</td>
+        <td>Greater than or equal to.</td>
+        <td><code>age gte 18</code></td>
+      </tr>
+      <tr>
+        <td><code>lt</code></td><td>Numeric</td>
+        <td>Less than.</td>
+        <td><code>score lt 50</code></td>
+      </tr>
+      <tr>
+        <td><code>lte</code></td><td>Numeric</td>
+        <td>Less than or equal to.</td>
+        <td><code>days_since_signup lte 7</code></td>
+      </tr>
+      <tr>
+        <td><code>in</code></td><td>Membership</td>
+        <td>Field value is in a list. Value must be an array in the rule definition.</td>
+        <td><code>country in ["US","CA","GB"]</code></td>
+      </tr>
+      <tr>
+        <td><code>nin</code></td><td>Membership</td>
+        <td>Field value is NOT in a list.</td>
+        <td><code>role nin ["banned","suspended"]</code></td>
+      </tr>
+      <tr>
+        <td><code>regex</code></td><td>Pattern</td>
+        <td>Regex match. Uses a thread-safe compiled regex cache (sync.RWMutex) to avoid recompilation per call.</td>
+        <td><code>email regex "^.*@company\.com$"</code></td>
+      </tr>
+      <tr>
+        <td><code>pct</code></td><td>Rollout</td>
+        <td>Percentage rollout. Hashes <code>ruleID + ":" + fieldValue</code> with FNV-1a, takes mod 100. Deterministic per user per rule. Value = percentage threshold (0–100).</td>
+        <td><code>user_id pct 25</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout success">
+    <strong>Why FNV-1a for pct?</strong> It's non-cryptographic but deterministic and fast. Salting with the ruleID means a user in the 25% bucket for rule A won't necessarily be in the 25% bucket for rule B — different rules decorrelate naturally.
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ===================== RULE TYPES ===================== -->
+<section id="rules">
+  <h2>Rule Types</h2>
+
+  <div class="card-grid">
+    <div class="card">
+      <span class="tag tag-engine">feature_flag</span>
+      <h4>Feature Flag</h4>
+      <p>Returns <code>true</code> or <code>false</code>. Used to enable/disable features for specific users or cohorts.</p>
+      <pre style="font-size:0.75rem; padding:12px;"><code><span class="cm">// Is this user in new onboarding?</span>
+{
+  <span class="str">"type"</span>: <span class="str">"feature_flag"</span>,
+  <span class="str">"tree"</span>: {
+    <span class="str">"condition"</span>: {
+      <span class="str">"combinator"</span>: <span class="str">"AND"</span>,
+      <span class="str">"conditions"</span>: [
+        {<span class="str">"field"</span>:<span class="str">"days_since_signup"</span>,<span class="str">"op"</span>:<span class="str">"lte"</span>,<span class="str">"value"</span>:<span class="num">7</span>},
+        {<span class="str">"field"</span>:<span class="str">"country"</span>,<span class="str">"op"</span>:<span class="str">"in"</span>,<span class="str">"value"</span>:[<span class="str">"US"</span>,<span class="str">"CA"</span>]}
+      ]
+    },
+    <span class="str">"then"</span>: {<span class="str">"value"</span>: <span class="kw">true</span>},
+    <span class="str">"else"</span>: {<span class="str">"value"</span>: <span class="kw">false</span>}
+  }
+}</code></pre>
+    </div>
+    <div class="card">
+      <span class="tag tag-engine">decision_tree</span>
+      <h4>Decision Tree</h4>
+      <p>Returns any value — string, number, object. Used for pricing tiers, routing decisions, config values.</p>
+      <pre style="font-size:0.75rem; padding:12px;"><code><span class="cm">// Which tier is this customer?</span>
+{
+  <span class="str">"type"</span>: <span class="str">"decision_tree"</span>,
+  <span class="str">"tree"</span>: {
+    <span class="str">"condition"</span>: {
+      <span class="str">"field"</span>:<span class="str">"employees"</span>,
+      <span class="str">"op"</span>:<span class="str">"gte"</span>,<span class="str">"value"</span>:<span class="num">100</span>
+    },
+    <span class="str">"then"</span>: {<span class="str">"value"</span>:<span class="str">"enterprise"</span>},
+    <span class="str">"else"</span>: {<span class="str">"value"</span>:<span class="str">"starter"</span>}
+  }
+}</code></pre>
+    </div>
+    <div class="card">
+      <span class="tag tag-engine">kill_switch</span>
+      <h4>Kill Switch</h4>
+      <p>Always returns a fixed value — usually <code>false</code>. The tree is just a leaf node. Used for emergency shutdowns — one toggle to disable something globally.</p>
+      <pre style="font-size:0.75rem; padding:12px;"><code><span class="cm">// Emergency: disable this feature NOW</span>
+{
+  <span class="str">"type"</span>: <span class="str">"kill_switch"</span>,
+  <span class="str">"tree"</span>: {<span class="str">"value"</span>: <span class="kw">false</span>}
+}</code></pre>
+    </div>
+    <div class="card">
+      <span class="tag tag-engine">composite</span>
+      <h4>Composite Rule</h4>
+      <p>Combines multiple other rules using a strategy. Does not have its own tree — it references other rules by ID. Supports cycle detection via DFS topological sort.</p>
+      <pre style="font-size:0.75rem; padding:12px;"><code><span class="cm">// Combine multiple rules</span>
+{
+  <span class="str">"type"</span>: <span class="str">"composite"</span>,
+  <span class="str">"compose_config"</span>: {
+    <span class="str">"strategy"</span>: <span class="str">"all_true"</span>,
+    <span class="str">"rule_ids"</span>: [
+      <span class="str">"dark_mode_rollout"</span>,
+      <span class="str">"beta_user_flag"</span>
+    ]
+  }
+}</code></pre>
+    </div>
+  </div>
+
+  <h3>Composite Strategies</h3>
+  <div class="strategy-grid">
+    <div class="card">
+      <h4>all_true</h4>
+      <p>Every referenced rule must return a truthy value. Short-circuits on first false.</p>
+    </div>
+    <div class="card">
+      <h4>any_true</h4>
+      <p>At least one referenced rule must return truthy. Short-circuits on first true.</p>
+    </div>
+    <div class="card">
+      <h4>first_match</h4>
+      <p>Returns the first result that is not a default/error value. Good for priority-ordered rule chains.</p>
+    </div>
+    <div class="card">
+      <h4>merge_results</h4>
+      <p>Returns a map of <code>{ruleID → value}</code>. Good for bundling multiple decisions into one call.</p>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ===================== STORE ===================== -->
+<section id="schema">
+  <h2>pkg/store — SQLite Persistence</h2>
+
+  <div class="callout">
+    <strong>Two connection pools:</strong> <code>writeDB</code> (max 1 connection — SQLite is single-writer) and <code>readDB</code> (max 4 connections — concurrent reads via WAL mode). All writes go through <code>writeDB</code>.
+  </div>
+
+  <h3>Database Schema</h3>
+
+  <div class="card" style="margin-bottom:16px;">
+    <h4>rules</h4>
+    <p>The live, active state of every rule. One row per rule.</p>
+    <table class="schema-table">
+      <thead><tr><th>Column</th><th>Type</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>id</td><td><code>TEXT PK</code></td><td>Caller-supplied slug, e.g. <code>pricing_tier</code></td></tr>
+        <tr><td>name</td><td><code>TEXT</code></td><td>Human-readable display name</td></tr>
+        <tr><td>description</td><td><code>TEXT</code></td><td>Optional description</td></tr>
+        <tr><td>type</td><td><code>TEXT</code></td><td>feature_flag / decision_tree / kill_switch / composite</td></tr>
+        <tr><td>version</td><td><code>INTEGER</code></td><td>Monotonically increasing per-rule version number</td></tr>
+        <tr><td>tree</td><td><code>TEXT</code></td><td>JSON-encoded tree stored as text</td></tr>
+        <tr><td>default_value</td><td><code>TEXT</code></td><td>Fallback when rule errors or conditions undefined</td></tr>
+        <tr><td>status</td><td><code>TEXT</code></td><td>active / draft / disabled</td></tr>
+        <tr><td>environment</td><td><code>TEXT</code></td><td>Namespace: production / staging / development</td></tr>
+        <tr><td>active_from</td><td><code>TEXT</code></td><td>ISO timestamp — rule activates at this time</td></tr>
+        <tr><td>active_until</td><td><code>TEXT</code></td><td>ISO timestamp — rule expires at this time</td></tr>
+        <tr><td>created_at / updated_at</td><td><code>TEXT</code></td><td>ISO timestamps</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card" style="margin-bottom:16px;">
+    <h4>rule_versions</h4>
+    <p>Immutable snapshot of every rule state. Every create or update appends a row here. Rollback reads from here. Has <code>UNIQUE(rule_id, version)</code> and cascades delete from <code>rules</code>.</p>
+    <table class="schema-table">
+      <thead><tr><th>Extra column vs rules</th><th>Type</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>rule_id</td><td><code>TEXT FK</code></td><td>References rules.id</td></tr>
+        <tr><td>modified_by</td><td><code>TEXT</code></td><td>Username who made this change (audit log)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card-grid">
+    <div class="card">
+      <h4>eval_history</h4>
+      <p>Stores every evaluation. Auto-pruned to 1,000 entries per rule every 100th insert. Indexed on <code>(rule_id, created_at DESC)</code>.</p>
+      <p>Columns: <code>id</code>, <code>rule_id</code>, <code>context</code> (JSON), <code>result</code> (JSON), <code>created_at</code></p>
+    </div>
+    <div class="card">
+      <h4>users</h4>
+      <p>Authentication accounts. Passwords stored as bcrypt hashes. Default: <code>admin/admin</code> on first run (logged as warning).</p>
+      <p>Columns: <code>id</code>, <code>username</code> (UNIQUE), <code>password_hash</code>, <code>role</code>, <code>created_at</code></p>
+    </div>
+    <div class="card">
+      <h4>webhook_subscriptions</h4>
+      <p>Webhook endpoints. Secret used for HMAC-SHA256 signing. Events field is a filter string (default <code>*</code> = all events).</p>
+      <p>Columns: <code>id</code>, <code>url</code>, <code>events</code>, <code>secret</code>, <code>active</code>, <code>created_at</code></p>
+    </div>
+    <div class="card">
+      <h4>_meta</h4>
+      <p>Key-value store. Used to track whether example seed data has been inserted (<code>seeded_at</code>).</p>
+      <p>Columns: <code>key</code> (PK), <code>value</code></p>
+    </div>
+  </div>
+
+  <h3>Key Store Operations</h3>
+  <div class="chips">
+    <span class="chip">CreateRule — atomic: inserts into rules + rule_versions in one transaction</span>
+    <span class="chip">UpdateRule — atomic: updates rules + new rule_versions row in one transaction</span>
+    <span class="chip">RollbackToVersion — copies old snapshot as new version (non-destructive, never overwrites)</span>
+    <span class="chip">DuplicateRule — copies a rule under a new ID, resets version to 1</span>
+    <span class="chip">ImportRule — upserts with optional force flag (overwrites existing)</span>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ===================== API ===================== -->
+<section id="api">
+  <h2>pkg/api — HTTP Layer</h2>
+  <p>Built with Chi router. Middleware stack (global): Logger → CORS → MaxBodySize (1MB) → AuthOptional (extracts JWT if present but doesn't require it).</p>
+
+  <h3>All Endpoints</h3>
+
+  <div class="card" style="padding:16px 24px;">
+    <div style="font-size:0.75rem; color:var(--muted); font-weight:700; letter-spacing:0.05em; margin-bottom:12px;">PUBLIC — no auth required</div>
+    <div class="endpoint">
+      <span class="method get">GET</span>
+      <div><div class="endpoint-path">/api/health</div><div class="endpoint-desc">Returns <code>{"status":"ok"}</code></div></div>
+      <span class="endpoint-auth auth-public">PUBLIC</span>
+    </div>
+    <div class="endpoint">
+      <span class="method post">POST</span>
+      <div><div class="endpoint-path">/api/auth/login</div><div class="endpoint-desc">Username + password → JWT token</div></div>
+      <span class="endpoint-auth auth-public">PUBLIC</span>
+    </div>
+    <div class="endpoint">
+      <span class="method get">GET</span>
+      <div><div class="endpoint-path">/api/rules</div><div class="endpoint-desc">List all rules (filterable by environment, status, type)</div></div>
+      <span class="endpoint-auth auth-public">PUBLIC</span>
+    </div>
+    <div class="endpoint">
+      <span class="method get">GET</span>
+      <div><div class="endpoint-path">/api/rules/:id</div><div class="endpoint-desc">Get a single rule by ID</div></div>
+      <span class="endpoint-auth auth-public">PUBLIC</span>
+    </div>
+    <div class="endpoint">
+      <span class="method post">POST</span>
+      <div><div class="endpoint-path">/api/rules/:id/evaluate</div><div class="endpoint-desc">Evaluate a rule with a context object. Returns value + path trace.</div></div>
+      <span class="endpoint-auth auth-public">PUBLIC</span>
+    </div>
+    <div class="endpoint">
+      <span class="method post">POST</span>
+      <div><div class="endpoint-path">/api/evaluate</div><div class="endpoint-desc">Batch evaluate up to 10 rules concurrently (goroutine semaphore)</div></div>
+      <span class="endpoint-auth auth-public">PUBLIC</span>
+    </div>
+    <div class="endpoint">
+      <span class="method get">GET</span>
+      <div><div class="endpoint-path">/api/rules/:id/history</div><div class="endpoint-desc">Evaluation history (last 1,000 calls) for a rule</div></div>
+      <span class="endpoint-auth auth-public">PUBLIC</span>
+    </div>
+    <div class="endpoint">
+      <span class="method get">GET</span>
+      <div><div class="endpoint-path">/api/rules/:id/versions</div><div class="endpoint-desc">All saved versions of a rule</div></div>
+      <span class="endpoint-auth auth-public">PUBLIC</span>
+    </div>
+    <div class="endpoint">
+      <span class="method get">GET</span>
+      <div><div class="endpoint-path">/api/rules/:id/export</div><div class="endpoint-desc">Export rule as portable JSON (no internal metadata)</div></div>
+      <span class="endpoint-auth auth-public">PUBLIC</span>
+    </div>
+
+    <div style="font-size:0.75rem; color:var(--accent4); font-weight:700; letter-spacing:0.05em; margin:20px 0 12px;">EDITOR — JWT required, role ≥ editor</div>
+    <div class="endpoint">
+      <span class="method post">POST</span>
+      <div><div class="endpoint-path">/api/rules</div><div class="endpoint-desc">Create a new rule</div></div>
+      <span class="endpoint-auth auth-editor">EDITOR+</span>
+    </div>
+    <div class="endpoint">
+      <span class="method put">PUT</span>
+      <div><div class="endpoint-path">/api/rules/:id</div><div class="endpoint-desc">Update a rule (increments version, saves snapshot)</div></div>
+      <span class="endpoint-auth auth-editor">EDITOR+</span>
+    </div>
+    <div class="endpoint">
+      <span class="method del">DELETE</span>
+      <div><div class="endpoint-path">/api/rules/:id</div><div class="endpoint-desc">Delete a rule and all its versions/history</div></div>
+      <span class="endpoint-auth auth-editor">EDITOR+</span>
+    </div>
+    <div class="endpoint">
+      <span class="method post">POST</span>
+      <div><div class="endpoint-path">/api/rules/:id/rollback/:version</div><div class="endpoint-desc">Roll back to a previous version (copies snapshot as new version)</div></div>
+      <span class="endpoint-auth auth-editor">EDITOR+</span>
+    </div>
+    <div class="endpoint">
+      <span class="method post">POST</span>
+      <div><div class="endpoint-path">/api/rules/:id/duplicate</div><div class="endpoint-desc">Clone rule under a new ID</div></div>
+      <span class="endpoint-auth auth-editor">EDITOR+</span>
+    </div>
+    <div class="endpoint">
+      <span class="method post">POST</span>
+      <div><div class="endpoint-path">/api/rules/import</div><div class="endpoint-desc">Import a rule from exported JSON. Optional <code>force</code> param to overwrite.</div></div>
+      <span class="endpoint-auth auth-editor">EDITOR+</span>
+    </div>
+
+    <div style="font-size:0.75rem; color:var(--accent3); font-weight:700; letter-spacing:0.05em; margin:20px 0 12px;">ADMIN — role = admin only</div>
+    <div class="endpoint">
+      <span class="method post">POST</span>
+      <div><div class="endpoint-path">/api/auth/register</div><div class="endpoint-desc">Create a new user account (admin only)</div></div>
+      <span class="endpoint-auth auth-admin">ADMIN</span>
+    </div>
+    <div class="endpoint">
+      <span class="method get">GET</span>
+      <div><div class="endpoint-path">/api/auth/users</div><div class="endpoint-desc">List all user accounts</div></div>
+      <span class="endpoint-auth auth-admin">ADMIN</span>
+    </div>
+    <div class="endpoint">
+      <span class="method post">POST</span>
+      <div><div class="endpoint-path">/api/webhooks</div><div class="endpoint-desc">Register a webhook URL</div></div>
+      <span class="endpoint-auth auth-admin">ADMIN</span>
+    </div>
+    <div class="endpoint">
+      <span class="method get">GET</span>
+      <div><div class="endpoint-path">/api/webhooks</div><div class="endpoint-desc">List all webhook subscriptions</div></div>
+      <span class="endpoint-auth auth-admin">ADMIN</span>
+    </div>
+    <div class="endpoint">
+      <span class="method del">DELETE</span>
+      <div><div class="endpoint-path">/api/webhooks/:id</div><div class="endpoint-desc">Delete a webhook subscription</div></div>
+      <span class="endpoint-auth auth-admin">ADMIN</span>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ===================== AUTH ===================== -->
+<section id="auth">
+  <h2>pkg/auth — Authentication & RBAC</h2>
+
+  <div class="card-grid">
+    <div class="card">
+      <h4>JWT Tokens</h4>
+      <p>HS256 algorithm. 24-hour expiry. Secret from <code>ARBITER_JWT_SECRET</code> env var, or auto-generated 32 random bytes on startup. Claims: username, role, standard exp/iat.</p>
+    </div>
+    <div class="card">
+      <h4>Password Hashing</h4>
+      <p>bcrypt at <code>DefaultCost</code>. Never stored in plaintext. <code>VerifyPassword()</code> uses constant-time comparison.</p>
+    </div>
+    <div class="card">
+      <h4>Middleware</h4>
+      <p><code>AuthOptional</code> — extracts JWT if present, sets user in context but doesn't block. <code>AuthRequired</code> — returns 401 if no valid token. <code>RequireRole()</code> — returns 403 if role level too low.</p>
+    </div>
+  </div>
+
+  <h3>Role Hierarchy</h3>
+  <div class="role-row">
+    <div class="role-badge role-admin">admin</div>
+    <div class="role-desc">Level 3 — Full access. Can create users, manage webhooks, do everything editors can.</div>
+  </div>
+  <div class="role-row">
+    <div class="role-badge role-editor">editor</div>
+    <div class="role-desc">Level 2 — Can create, update, delete, rollback, duplicate, import rules. Cannot manage users or webhooks.</div>
+  </div>
+  <div class="role-row">
+    <div class="role-badge role-viewer">viewer</div>
+    <div class="role-desc">Level 1 — Read-only. Can list/get rules, evaluate, view history and versions. Same as unauthenticated for most endpoints.</div>
+  </div>
+
+  <div class="callout warn">
+    The default seed creates <code>admin / admin</code> on first run. The server logs a warning to change this password immediately.
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ===================== WEBHOOKS ===================== -->
+<section id="webhooks">
+  <h2>pkg/webhooks — Async Event Dispatch</h2>
+
+  <p>When a rule is created, updated, deleted, or rolled back, the API handler calls <code>Dispatcher.Fire(event, payload)</code>. This is fully asynchronous — it spawns a goroutine and returns immediately. The HTTP handler is never blocked waiting for webhook delivery.</p>
+
+  <h3>Delivery Flow</h3>
+  <div class="card">
+    <pre style="font-size:0.82rem;"><code><span class="cm">// 1. API handler calls:</span>
+webhookDispatcher.<span class="fn">Fire</span>(<span class="str">"rule.updated"</span>, rule)
+
+<span class="cm">// 2. Dispatcher queries DB for active subscriptions matching event</span>
+<span class="cm">// 3. For each matching subscription, spawns a goroutine:</span>
+<span class="kw">go</span> <span class="kw">func</span>(sub Subscription) {
+    payload := marshal(event, rule, timestamp)
+    req := <span class="fn">buildRequest</span>(sub.URL, payload)
+    req.Header.Set(<span class="str">"Content-Type"</span>, <span class="str">"application/json"</span>)
+    req.Header.Set(<span class="str">"User-Agent"</span>, <span class="str">"Arbiter-Webhook/1.0"</span>)
+    <span class="kw">if</span> sub.Secret != <span class="str">""</span> {
+        sig := <span class="fn">hmacSHA256</span>(sub.Secret, payload)
+        req.Header.Set(<span class="str">"X-Arbiter-Signature"</span>, <span class="str">"sha256="</span>+sig)
+    }
+    client.<span class="fn">Do</span>(req) <span class="cm">// 10-second timeout</span>
+}(sub)</code></pre>
+  </div>
+
+  <h3>Events</h3>
+  <div class="chips">
+    <span class="chip">rule.created</span>
+    <span class="chip">rule.updated</span>
+    <span class="chip">rule.deleted</span>
+    <span class="chip">rule.rollback</span>
+  </div>
+
+  <p>The <code>events</code> column in <code>webhook_subscriptions</code> defaults to <code>*</code> (all events). You can scope a webhook to specific events by setting this field.</p>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ===================== FRONTEND ===================== -->
+<section id="frontend">
+  <h2>web/src — React Dashboard</h2>
+
+  <div class="file-map">
+    <div><span class="dir">web/src/</span></div>
+    <div class="indent"><span class="file">main.tsx</span> <span class="comment">— Entry point, wraps App in AuthProvider</span></div>
+    <div class="indent"><span class="file">App.tsx</span> <span class="comment">— Auth gate: LoginPage or Dashboard</span></div>
+    <div class="indent"><span class="dir">api/</span></div>
+    <div class="indent2"><span class="file">client.ts</span> <span class="comment">— Fetch wrapper, injects JWT, typed api object</span></div>
+    <div class="indent"><span class="dir">hooks/</span></div>
+    <div class="indent2"><span class="file">useAuth.tsx</span> <span class="comment">— Auth context: login, logout, token in localStorage</span></div>
+    <div class="indent2"><span class="file">useRules.ts</span> <span class="comment">— Fetches rule list, environment filter, refresh callback</span></div>
+    <div class="indent"><span class="dir">components/</span></div>
+    <div class="indent2"><span class="file">TopBar.tsx</span> <span class="comment">— Nav: import, env filter, user info, admin menus</span></div>
+    <div class="indent2"><span class="file">RuleList.tsx</span> <span class="comment">— Sidebar: list rules, create form, delete</span></div>
+    <div class="indent2"><span class="file">Editor.tsx</span> <span class="comment">— CodeMirror 6 JSON editor for the rule tree</span></div>
+    <div class="indent2"><span class="file">TestPanel.tsx</span> <span class="comment">— Input context JSON, see evaluation result + path</span></div>
+    <div class="indent2"><span class="file">TreeEditor.tsx</span> <span class="comment">— ReactFlow: interactive drag-and-drop visual tree</span></div>
+    <div class="indent2"><span class="file">HistoryView.tsx</span> <span class="comment">— Eval history + version list + rollback + diff</span></div>
+    <div class="indent2"><span class="file">DiffView.tsx</span> <span class="comment">— Side-by-side version diff viewer</span></div>
+    <div class="indent2"><span class="file">PathView.tsx</span> <span class="comment">— Renders the evaluation path trace</span></div>
+    <div class="indent2"><span class="file">LoginPage.tsx</span> <span class="comment">— Username/password login form</span></div>
+    <div class="indent2"><span class="file">UserManager.tsx</span> <span class="comment">— Admin: create/list users</span></div>
+    <div class="indent2"><span class="file">WebhookManager.tsx</span> <span class="comment">— Admin: create/delete webhooks</span></div>
+  </div>
+
+  <h3>Dashboard Layout</h3>
+  <div class="card" style="background: #12141e; padding:20px; font-family: monospace; font-size:0.8rem; line-height:2;">
+    <div style="border: 1px solid var(--accent); padding:8px 16px; border-radius:4px; color:var(--accent); margin-bottom:8px;">TopBar — environment filter | import | webhooks (admin) | users (admin) | logout</div>
+    <div style="display:flex; gap:8px; height:240px;">
+      <div style="border: 1px solid var(--border); padding:8px; border-radius:4px; width:200px; flex-shrink:0; overflow:auto;">
+        <div style="color:var(--accent2); font-weight:700; margin-bottom:8px;">RuleList</div>
+        <div style="color:var(--muted); font-size:0.75rem; line-height:1.8;">pricing_tier<br>dark_mode_rollout<br>new_user_onboarding<br>emergency_shutdown<br><br>+ Create Rule</div>
+      </div>
+      <div style="border: 1px solid var(--border); padding:8px; border-radius:4px; flex:1;">
+        <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+          <div style="padding:4px 10px; background:var(--accent); border-radius:4px; color:#fff; font-size:0.75rem;">Editor</div>
+          <div style="padding:4px 10px; background:var(--surface2); border-radius:4px; color:var(--muted); font-size:0.75rem;">Test</div>
+          <div style="padding:4px 10px; background:var(--surface2); border-radius:4px; color:var(--muted); font-size:0.75rem;">Visual</div>
+          <div style="padding:4px 10px; background:var(--surface2); border-radius:4px; color:var(--muted); font-size:0.75rem;">History</div>
+        </div>
+        <div style="border: 1px solid var(--border); border-radius:4px; padding:8px; height:160px; overflow:auto; color:var(--muted); font-size:0.75rem;">
+          CodeMirror 6 JSON editor<br>
+          <span style="color:#a78bfa;">{</span><br>
+          &nbsp;&nbsp;<span style="color:#98d982;">"condition"</span>: {<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#98d982;">"field"</span>: <span style="color:#ffa94d;">"employees"</span>,<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#98d982;">"op"</span>: <span style="color:#ffa94d;">"gte"</span>,<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#98d982;">"value"</span>: <span style="color:#61dafb;">100</span><br>
+          &nbsp;&nbsp;},<br>
+          &nbsp;&nbsp;<span style="color:#98d982;">"then"</span>: {<span style="color:#98d982;">"value"</span>: <span style="color:#ffa94d;">"enterprise"</span>},<br>
+          &nbsp;&nbsp;<span style="color:#98d982;">"else"</span>: {<span style="color:#98d982;">"value"</span>: <span style="color:#ffa94d;">"starter"</span>}<br>
+          <span style="color:#a78bfa;">}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Tech Choices</h3>
+  <div class="card-grid">
+    <div class="card">
+      <h4>CodeMirror 6 over Monaco</h4>
+      <p>Monaco is 4MB bundle. CodeMirror 6 is ~100KB. For a self-hosted binary, bundle size matters — it's all embedded.</p>
+    </div>
+    <div class="card">
+      <h4>ReactFlow for Visual Tree</h4>
+      <p>Renders the rule tree as interactive draggable nodes. Makes it easy to understand complex nested conditions visually without reading raw JSON.</p>
+    </div>
+    <div class="card">
+      <h4>Vite for Dev</h4>
+      <p>Dev mode proxies <code>/api</code> to <code>localhost:8080</code>. Production builds output to <code>web/dist</code> which gets embedded into the Go binary via <code>//go:embed</code>.</p>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ===================== WASM ===================== -->
+<section id="wasm">
+  <h2>cmd/wasm — Browser-Side Evaluation</h2>
+
+  <p>The same Go engine compiled to WebAssembly. Allows the browser to evaluate rules locally without any server round-trip.</p>
+
+  <div class="card-grid">
+    <div class="card">
+      <h4>What it exposes</h4>
+      <pre style="font-size:0.8rem; padding:12px;"><code><span class="cm">// window.arbiter after loading</span>
+arbiter.<span class="fn">evaluate</span>(
+  treeJSON,      <span class="cm">// rule tree as JSON string</span>
+  contextJSON,   <span class="cm">// evaluation context</span>
+  ruleID,        <span class="cm">// for pct hashing</span>
+  defaultValue?  <span class="cm">// optional fallback</span>
+)
+<span class="cm">// returns JSON string</span>
+
+arbiter.<span class="fn">validateRule</span>(ruleJSON)
+<span class="cm">// returns "" if valid, error message if not</span></code></pre>
+    </div>
+    <div class="card">
+      <h4>Performance</h4>
+      <p>WASM evaluation: <strong>~0.23µs</strong><br>HTTP round-trip: <strong>~1.2ms</strong></p>
+      <p>This is a 5,000x latency reduction. Ideal for high-frequency evaluations like per-render feature flag checks in a React app.</p>
+    </div>
+    <div class="card">
+      <h4>Build</h4>
+      <pre style="font-size:0.8rem; padding:12px;"><code><span class="cm"># Cross-compiles Go → WASM</span>
+GOOS=js GOARCH=wasm \
+  go build -o wasm/arbiter.wasm \
+  ./cmd/wasm</code></pre>
+      <p>Uses <code>js && wasm</code> build tags to isolate WASM-specific code from the server binary.</p>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ===================== SDK ===================== -->
+<section id="sdk">
+  <h2>sdk/arbiter — Go Client Library</h2>
+
+  <p>A typed Go client for the full Arbiter API. Can be imported by any Go application that wants to talk to an Arbiter server.</p>
+
+  <pre><code><span class="kw">import</span> <span class="str">"github.com/faizanhussain/arbiter/sdk/arbiter"</span>
+
+client := arbiter.<span class="fn">NewClient</span>(<span class="str">"http://arbiter.example.com"</span>)
+
+<span class="cm">// Authenticate</span>
+token, _ := client.<span class="fn">Login</span>(ctx, <span class="str">"admin"</span>, <span class="str">"password"</span>)
+client = client.<span class="fn">WithAuth</span>(token)
+
+<span class="cm">// Evaluate a rule</span>
+result, _ := client.<span class="fn">Evaluate</span>(ctx, <span class="str">"pricing_tier"</span>, <span class="kw">map</span>[<span class="type">string</span>]<span class="kw">any</span>{
+    <span class="str">"employees"</span>: <span class="num">150</span>,
+})
+<span class="cm">// result.Value → "enterprise"</span>
+
+<span class="cm">// Batch evaluate</span>
+results, _ := client.<span class="fn">BatchEvaluate</span>(ctx, []arbiter.EvalRequest{
+    {RuleID: <span class="str">"dark_mode_rollout"</span>, Context: ctx1},
+    {RuleID: <span class="str">"pricing_tier"</span>, Context: ctx2},
+})</code></pre>
+
+  <h3>All SDK Methods</h3>
+  <div class="chips">
+    <span class="chip">Evaluate</span>
+    <span class="chip">BatchEvaluate</span>
+    <span class="chip">GetRule</span>
+    <span class="chip">ListRules</span>
+    <span class="chip">CreateRule</span>
+    <span class="chip">UpdateRule</span>
+    <span class="chip">DeleteRule</span>
+    <span class="chip">ListVersions</span>
+    <span class="chip">Rollback</span>
+    <span class="chip">Duplicate</span>
+    <span class="chip">Export</span>
+    <span class="chip">Import</span>
+    <span class="chip">ImportForce</span>
+    <span class="chip">Login</span>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  Arbiter v3.0.0 — Component Deep Dive | Generated for learning purposes
+</footer>
+
+</body>
+</html>

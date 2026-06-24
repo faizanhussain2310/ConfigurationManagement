@@ -61,10 +61,11 @@ SQLite (zero deps)          Y        N(PG)    N(PG)     Y       N/A
 Arbiter is honest about its scope:
 
 - **High-write throughput (10K+ evaluations/sec):** SQLite's single-writer model becomes a bottleneck. You'd want PostgreSQL or a distributed store.
-- **Client-side evaluation:** Arbiter evaluates on the server. For latency-sensitive mobile apps, you want SDKs that evaluate locally (Unleash has this, Arbiter doesn't yet).
-- **Enterprise RBAC:** No authentication or role-based access in v1. It's an open dashboard.
+- **Client-side evaluation:** Arbiter evaluates on the server. For latency-sensitive mobile apps, you want SDKs that evaluate locally (Unleash has this, Arbiter doesn't yet). The WASM engine (`make wasm`) provides browser-side evaluation but the caller must handle schedule checks and composite resolution.
+- **Enterprise RBAC:** Basic auth/RBAC exists (JWT + role hierarchy + opt-in API keys). Not an open dashboard in production. Set `ARBITER_ENV=production`.
 - **A/B test statistics:** GrowthBook is the right tool if you need statistical significance calculations and experiment analysis.
 - **Complex event processing:** Drools handles temporal rules ("if X happens within 5 minutes of Y"). Arbiter evaluates point-in-time context only.
+- **Remote configuration at scale:** Arbiter's native `config` type now supports simple key-value overrides with an optional decision-tree override layer. For thousands of config keys or real-time push, a dedicated config service is more appropriate.
 
 ## Future Direction
 

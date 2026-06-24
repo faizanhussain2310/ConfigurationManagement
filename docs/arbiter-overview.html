@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arbiter — Project Overview</title>
+<style>
+  :root {
+    --bg: #0a0c14;
+    --surface: #111420;
+    --surface2: #1a1d2e;
+    --surface3: #20253a;
+    --border: #252a42;
+    --accent: #7c6aff;
+    --accent2: #00d4aa;
+    --accent3: #ff6b6b;
+    --accent4: #ffa94d;
+    --accent5: #61dafb;
+    --text: #e8e9f3;
+    --muted: #6e7494;
+    --code-bg: #0d0f1a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  /* ===== HERO ===== */
+  .hero {
+    background: linear-gradient(160deg, #111420 0%, #0d0f1a 50%, #0a0c14 100%);
+    padding: 80px 48px 64px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -100px; left: 50%;
+    transform: translateX(-50%);
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(124,106,255,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-badge {
+    display: inline-block;
+    background: rgba(124,106,255,0.15);
+    border: 1px solid rgba(124,106,255,0.3);
+    color: #a78bfa;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 14px;
+    border-radius: 20px;
+    margin-bottom: 20px;
+  }
+  .hero h1 {
+    font-size: 3rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #e8e9f3, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 16px;
+  }
+  .hero-sub {
+    font-size: 1.15rem;
+    color: var(--muted);
+    max-width: 640px;
+    margin: 0 auto 32px;
+  }
+  .hero-chips {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .hero-chip {
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    border: 1px solid;
+  }
+  .hc-go { background: rgba(0,172,215,0.1); border-color: rgba(0,172,215,0.3); color: #00acd7; }
+  .hc-react { background: rgba(97,218,251,0.1); border-color: rgba(97,218,251,0.3); color: #61dafb; }
+  .hc-sqlite { background: rgba(51,103,145,0.1); border-color: rgba(51,103,145,0.3); color: #5b9bd5; }
+  .hc-wasm { background: rgba(167,139,250,0.1); border-color: rgba(167,139,250,0.3); color: #a78bfa; }
+  .hc-jwt { background: rgba(255,107,107,0.1); border-color: rgba(255,107,107,0.3); color: #ff6b6b; }
+  .hc-chi { background: rgba(0,212,170,0.1); border-color: rgba(0,212,170,0.3); color: #00d4aa; }
+
+  /* ===== MAIN ===== */
+  main { max-width: 1100px; margin: 0 auto; padding: 64px 48px; }
+  section { margin-bottom: 80px; }
+
+  h2 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+  .section-tag {
+    display: inline-block;
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .section-desc {
+    color: var(--muted);
+    margin-bottom: 32px;
+    font-size: 0.95rem;
+    max-width: 720px;
+  }
+
+  /* ===== THESIS ===== */
+  .thesis-box {
+    background: linear-gradient(135deg, rgba(124,106,255,0.08), rgba(0,212,170,0.05));
+    border: 1px solid rgba(124,106,255,0.2);
+    border-radius: 16px;
+    padding: 40px;
+    text-align: center;
+  }
+  .thesis-box p {
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: var(--text);
+    max-width: 600px;
+    margin: 0 auto 24px;
+    line-height: 1.5;
+  }
+  .thesis-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .thesis-pill {
+    padding: 8px 20px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+  }
+  .arrow-right {
+    color: var(--accent);
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  /* ===== ARCH DIAGRAM ===== */
+  .arch-diagram {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px;
+    margin: 24px 0;
+  }
+  .arch-layers {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .arch-layer {
+    display: flex;
+    gap: 12px;
+    align-items: stretch;
+    min-height: 64px;
+  }
+  .arch-label {
+    width: 100px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: right;
+    padding-right: 16px;
+    border-right: 2px solid var(--border);
+  }
+  .arch-boxes {
+    display: flex;
+    gap: 10px;
+    flex: 1;
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+  .arch-box {
+    flex: 1;
+    min-width: 120px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border: 1px solid;
+  }
+  .arch-box small {
+    font-weight: 400;
+    font-size: 0.7rem;
+    opacity: 0.7;
+  }
+  .ab-client { background: rgba(97,218,251,0.08); border-color: rgba(97,218,251,0.2); color: #61dafb; }
+  .ab-http { background: rgba(0,212,170,0.08); border-color: rgba(0,212,170,0.2); color: #00d4aa; }
+  .ab-engine { background: rgba(255,169,77,0.08); border-color: rgba(255,169,77,0.2); color: #ffa94d; }
+  .ab-store { background: rgba(51,103,145,0.15); border-color: rgba(51,103,145,0.3); color: #5b9bd5; }
+  .ab-infra { background: rgba(124,106,255,0.08); border-color: rgba(124,106,255,0.2); color: #a78bfa; }
+  .ab-wasm { background: rgba(167,139,250,0.08); border-color: rgba(167,139,250,0.2); color: #c4b5fd; }
+  .ab-auth { background: rgba(255,107,107,0.08); border-color: rgba(255,107,107,0.2); color: #ff6b6b; }
+  .ab-hooks { background: rgba(0,212,170,0.06); border-color: rgba(0,212,170,0.15); color: #5eead4; }
+
+  /* ===== FLOW ===== */
+  .flow-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    position: relative;
+    padding-left: 60px;
+  }
+  .flow-step {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    position: relative;
+    padding-bottom: 32px;
+  }
+  .flow-step:last-child { padding-bottom: 0; }
+  .flow-step::before {
+    content: '';
+    position: absolute;
+    left: -40px; top: 32px;
+    width: 1px; bottom: 0;
+    background: var(--border);
+  }
+  .flow-step:last-child::before { display: none; }
+  .flow-num {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem; font-weight: 800;
+    flex-shrink: 0;
+    position: absolute;
+    left: -56px; top: 0;
+  }
+  .fn-1 { background: rgba(124,106,255,0.2); border: 1px solid rgba(124,106,255,0.4); color: #a78bfa; }
+  .fn-2 { background: rgba(0,212,170,0.2); border: 1px solid rgba(0,212,170,0.4); color: #00d4aa; }
+  .fn-3 { background: rgba(255,169,77,0.2); border: 1px solid rgba(255,169,77,0.4); color: #ffa94d; }
+  .fn-4 { background: rgba(97,218,251,0.2); border: 1px solid rgba(97,218,251,0.4); color: #61dafb; }
+  .fn-5 { background: rgba(255,107,107,0.2); border: 1px solid rgba(255,107,107,0.4); color: #ff6b6b; }
+  .fn-6 { background: rgba(167,139,250,0.2); border: 1px solid rgba(167,139,250,0.4); color: #c4b5fd; }
+  .flow-body h4 { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+  .flow-body p { font-size: 0.875rem; color: var(--muted); }
+
+  /* ===== STACK TABLE ===== */
+  .stack-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+    margin: 24px 0;
+  }
+  .stack-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    transition: border-color 0.2s;
+  }
+  .stack-card:hover { border-color: var(--accent); }
+  .stack-card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .stack-icon {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem; flex-shrink: 0;
+  }
+  .stack-card h4 { font-size: 0.9rem; font-weight: 700; }
+  .stack-card .ver { font-size: 0.72rem; color: var(--muted); }
+  .stack-card p { font-size: 0.8rem; color: var(--muted); line-height: 1.5; }
+  .stack-card .why { font-size: 0.75rem; color: var(--accent2); margin-top: 8px; }
+
+  /* ===== TIMELINE ===== */
+  .timeline { position: relative; padding-left: 32px; }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 8px; top: 0; bottom: 0;
+    width: 2px;
+    background: linear-gradient(to bottom, var(--accent), var(--accent2), var(--accent3));
+  }
+  .timeline-item {
+    position: relative;
+    margin-bottom: 32px;
+  }
+  .timeline-item::before {
+    content: '';
+    position: absolute;
+    left: -28px; top: 6px;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg);
+  }
+  .timeline-item:nth-child(2)::before { background: var(--accent2); }
+  .timeline-item:nth-child(3)::before { background: var(--accent3); }
+  .timeline-ver {
+    font-size: 0.75rem; font-weight: 800;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 6px;
+  }
+  .timeline-item:nth-child(2) .timeline-ver { color: var(--accent2); }
+  .timeline-item:nth-child(3) .timeline-ver { color: var(--accent3); }
+  .timeline-item h4 { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
+  .timeline-item ul { padding-left: 20px; }
+  .timeline-item li { font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+
+  /* ===== DATA FLOW ===== */
+  .data-flow {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin: 24px 0;
+  }
+  .df-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .df-row:last-child { margin-bottom: 0; }
+  .df-node {
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    border: 1px solid;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .df-arrow {
+    color: var(--muted);
+    font-size: 0.9rem;
+    flex-shrink: 0;
+  }
+  .df-note {
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-style: italic;
+    flex: 1;
+  }
+  .df-n1 { background: rgba(97,218,251,0.08); border-color: rgba(97,218,251,0.2); color: #61dafb; }
+  .df-n2 { background: rgba(0,212,170,0.08); border-color: rgba(0,212,170,0.2); color: #00d4aa; }
+  .df-n3 { background: rgba(255,169,77,0.08); border-color: rgba(255,169,77,0.2); color: #ffa94d; }
+  .df-n4 { background: rgba(51,103,145,0.12); border-color: rgba(51,103,145,0.25); color: #5b9bd5; }
+  .df-n5 { background: rgba(124,106,255,0.08); border-color: rgba(124,106,255,0.2); color: #a78bfa; }
+  .df-n6 { background: rgba(255,107,107,0.08); border-color: rgba(255,107,107,0.2); color: #ff6b6b; }
+
+  /* ===== CALLOUT ===== */
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: rgba(124,106,255,0.07);
+    padding: 14px 18px;
+    border-radius: 0 8px 8px 0;
+    margin: 16px 0;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .callout strong { color: var(--text); }
+  .callout.success { border-color: var(--accent2); background: rgba(0,212,170,0.07); }
+  .callout.warn { border-color: var(--accent4); background: rgba(255,169,77,0.07); }
+
+  /* ===== DESIGN PRINCIPLES ===== */
+  .principles-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 14px;
+    margin: 24px 0;
+  }
+  .principle {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .principle-icon {
+    font-size: 1.5rem;
+    margin-bottom: 10px;
+  }
+  .principle h4 { font-size: 0.9rem; font-weight: 700; margin-bottom: 6px; }
+  .principle p { font-size: 0.8rem; color: var(--muted); }
+
+  /* ===== ENV VARS ===== */
+  .env-table {
+    width: 100%; border-collapse: collapse;
+    font-size: 0.85rem; margin: 16px 0;
+  }
+  .env-table th {
+    background: var(--surface2); color: var(--muted);
+    text-align: left; padding: 10px 16px;
+    font-weight: 600; font-size: 0.72rem; text-transform: uppercase;
+    letter-spacing: 0.04em; border-bottom: 1px solid var(--border);
+  }
+  .env-table td {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .env-table tr:last-child td { border-bottom: none; }
+  .env-table tr:hover td { background: var(--surface2); }
+  .env-table td:first-child code {
+    color: var(--accent2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+  }
+  code {
+    background: var(--code-bg);
+    color: #a78bfa;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.85em;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    overflow-x: auto;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.82rem;
+    line-height: 1.7;
+    margin: 16px 0;
+  }
+  pre .kw { color: #7c6aff; }
+  pre .str { color: #98d982; }
+  pre .num { color: #ffa94d; }
+  pre .cm { color: #4a5080; }
+
+  /* divider */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+    margin: 64px 0;
+  }
+
+  /* nav sticky */
+  nav {
+    background: rgba(10,12,20,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 48px;
+    display: flex; gap: 20px; flex-wrap: wrap;
+    position: sticky; top: 0; z-index: 100;
+  }
+  nav a {
+    color: var(--muted); text-decoration: none; font-size: 0.82rem;
+    padding: 4px 10px; border-radius: 6px; transition: all 0.2s;
+  }
+  nav a:hover { color: var(--text); background: var(--surface); }
+
+  footer {
+    text-align: center; color: var(--muted); font-size: 0.8rem;
+    padding: 40px 48px; border-top: 1px solid var(--border);
+  }
+
+  @media(max-width: 768px) {
+    .hero h1 { font-size: 2rem; }
+    main { padding: 32px 24px; }
+    .arch-label { display: none; }
+    .flow-steps { padding-left: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="#thesis">What is it?</a>
+  <a href="#architecture">Architecture</a>
+  <a href="#flow">Request Flow</a>
+  <a href="#stack">Tech Stack</a>
+  <a href="#lifecycle">Rule Lifecycle</a>
+  <a href="#deploy">Deployment</a>
+  <a href="#versions">Versions</a>
+  <a href="#principles">Design</a>
+  <a href="#quickstart">Quick Start</a>
+</nav>
+
+<div class="hero">
+  <div class="hero-badge">v3.0.0</div>
+  <h1>Arbiter</h1>
+  <p class="hero-sub">A unified rule engine and feature flag system. Context in, value out. No Postgres, no Redis, no infra — just a single Go binary.</p>
+  <div class="hero-chips">
+    <span class="hero-chip hc-go">Go 1.25</span>
+    <span class="hero-chip hc-react">React 18 + TypeScript</span>
+    <span class="hero-chip hc-sqlite">SQLite WAL</span>
+    <span class="hero-chip hc-wasm">WebAssembly</span>
+    <span class="hero-chip hc-jwt">JWT + bcrypt</span>
+    <span class="hero-chip hc-chi">Chi Router</span>
+  </div>
+</div>
+
+<main>
+
+<!-- ===== THESIS ===== -->
+<section id="thesis">
+  <div class="section-tag">Core Idea</div>
+  <h2>What is Arbiter?</h2>
+  <p class="section-desc">One sentence: "Feature flags, decision trees, percentage rollouts, and kill switches are all the same problem: context in, value out." Arbiter is a single engine that handles all of them.</p>
+
+  <div class="thesis-box">
+    <p>Feature flags, decision trees, kill switches, percentage rollouts — <strong>they're all the same pattern</strong></p>
+    <div class="thesis-arrow">
+      <span class="thesis-pill">Context (user, env, attributes)</span>
+      <span class="arrow-right">→</span>
+      <span class="thesis-pill" style="background: rgba(124,106,255,0.15); border-color: rgba(124,106,255,0.4); color: #a78bfa;">Rule Engine</span>
+      <span class="arrow-right">→</span>
+      <span class="thesis-pill">Value (true/false/"enterprise"/42)</span>
+    </div>
+  </div>
+
+  <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap:12px; margin-top:24px;">
+    <div style="background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:18px;">
+      <div style="font-size:0.7rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:#61dafb; margin-bottom:6px;">Feature Flag</div>
+      <div style="font-size:0.85rem; color:var(--muted);">Enable dark mode for US users signed up ≤7 days ago</div>
+      <div style="margin-top:8px; font-size:0.8rem; color:#00d4aa;">returns <code>true</code> / <code>false</code></div>
+    </div>
+    <div style="background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:18px;">
+      <div style="font-size:0.7rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:#ffa94d; margin-bottom:6px;">Decision Tree</div>
+      <div style="font-size:0.85rem; color:var(--muted);">Pick the right pricing tier based on employee count</div>
+      <div style="margin-top:8px; font-size:0.8rem; color:#00d4aa;">returns <code>"enterprise"</code> / <code>"team"</code> / <code>"starter"</code></div>
+    </div>
+    <div style="background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:18px;">
+      <div style="font-size:0.7rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:#ff6b6b; margin-bottom:6px;">Kill Switch</div>
+      <div style="font-size:0.85rem; color:var(--muted);">Emergency shutdown — always return false immediately</div>
+      <div style="margin-top:8px; font-size:0.8rem; color:#00d4aa;">returns <code>false</code> always</div>
+    </div>
+    <div style="background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:18px;">
+      <div style="font-size:0.7rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:#a78bfa; margin-bottom:6px;">Pct Rollout</div>
+      <div style="font-size:0.85rem; color:var(--muted);">Roll out a new UI to 25% of users, deterministically</div>
+      <div style="margin-top:8px; font-size:0.8rem; color:#00d4aa;">returns <code>true</code> for 25% of user IDs</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== ARCHITECTURE ===== -->
+<section id="architecture">
+  <div class="section-tag">Architecture</div>
+  <h2>System Architecture</h2>
+  <p class="section-desc">Clean layered architecture. Each layer owns exactly one concern. The engine has zero I/O — it can be tested in isolation or compiled to WASM.</p>
+
+  <div class="arch-diagram">
+    <div class="arch-layers">
+      <div class="arch-layer">
+        <div class="arch-label">Clients</div>
+        <div class="arch-boxes">
+          <div class="arch-box ab-client">React Dashboard<small>Embedded in binary via //go:embed</small></div>
+          <div class="arch-box ab-client">Go SDK<small>sdk/arbiter — typed client library</small></div>
+          <div class="arch-box ab-client">Any HTTP Client<small>cURL, Postman, your app</small></div>
+          <div class="arch-box ab-wasm">WASM Browser<small>Same engine, client-side, ~0.23µs</small></div>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:center; padding:4px 0; color:var(--muted); font-size:0.8rem;">↓ HTTP / REST JSON ↓</div>
+      <div class="arch-layer">
+        <div class="arch-label">HTTP Layer</div>
+        <div class="arch-boxes">
+          <div class="arch-box ab-http">Chi Router<small>pkg/api/routes.go — 20+ endpoints</small></div>
+          <div class="arch-box ab-auth">Auth Middleware<small>JWT extraction, role checks</small></div>
+          <div class="arch-box ab-http">Handlers<small>CRUD, evaluate, batch, history, versions</small></div>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:center; padding:4px 0; color:var(--muted); font-size:0.8rem;">↓ function calls ↓</div>
+      <div class="arch-layer">
+        <div class="arch-label">Business Logic</div>
+        <div class="arch-boxes">
+          <div class="arch-box ab-engine">Rule Engine<small>pkg/engine — pure logic, zero I/O</small></div>
+          <div class="arch-box ab-auth">Auth / JWT<small>pkg/auth — token generation, bcrypt</small></div>
+          <div class="arch-box ab-hooks">Webhooks<small>pkg/webhooks — async HMAC-signed dispatch</small></div>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:center; padding:4px 0; color:var(--muted); font-size:0.8rem;">↓ SQL ↓</div>
+      <div class="arch-layer">
+        <div class="arch-label">Storage</div>
+        <div class="arch-boxes">
+          <div class="arch-box ab-store">SQLite (WAL mode)<small>pkg/store — rules, versions, history, users, webhooks</small></div>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:center; padding:4px 0; color:var(--muted); font-size:0.8rem;">↓ single file ↓</div>
+      <div class="arch-layer">
+        <div class="arch-label">Infra</div>
+        <div class="arch-boxes">
+          <div class="arch-box ab-infra">arbiter.db<small>One file on disk — all data</small></div>
+          <div class="arch-box ab-infra">Single Binary<small>Server + embedded web UI</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== REQUEST FLOW ===== -->
+<section id="flow">
+  <div class="section-tag">Request Flow</div>
+  <h2>Evaluation Request: End to End</h2>
+  <p class="section-desc">What happens when a client calls <code>POST /api/rules/pricing_tier/evaluate</code> with a context JSON body.</p>
+
+  <div class="data-flow">
+    <div class="df-row">
+      <div class="df-node df-n1">Client</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n2">POST /api/rules/pricing_tier/evaluate</div>
+      <div class="df-note">Body: <code>{"context": {"employees": 150}}</code></div>
+    </div>
+    <div class="df-row">
+      <div class="df-node df-n2">Chi Router</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n2">Middleware chain</div>
+      <div class="df-note">Logger → CORS → MaxBodySize → AuthOptional (extracts JWT if present)</div>
+    </div>
+    <div class="df-row">
+      <div class="df-node df-n2">Handler</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n4">Store.GetRule("pricing_tier")</div>
+      <div class="df-note">Reads from readDB pool (SQLite WAL, up to 4 concurrent)</div>
+    </div>
+    <div class="df-row">
+      <div class="df-node df-n4">Store</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n3">engine.Evaluate(rule, context)</div>
+      <div class="df-note">Pure function — no I/O. Walks tree, evaluates conditions.</div>
+    </div>
+    <div class="df-row">
+      <div class="df-node df-n3">Engine</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n3">evalCondition(employees gte 100?)</div>
+      <div class="df-note">150 ≥ 100 → true → follow "then" branch → leaf value "enterprise"</div>
+    </div>
+    <div class="df-row">
+      <div class="df-node df-n3">Engine</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n2">EvalResult</div>
+      <div class="df-note">value: "enterprise", path: ["employees gte 100 → true → then"], elapsed: "0.8µs"</div>
+    </div>
+    <div class="df-row">
+      <div class="df-node df-n2">Handler</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n4">Store.RecordEval(...)</div>
+      <div class="df-note">Saves context + result to eval_history. Auto-prunes at 1,000 entries.</div>
+    </div>
+    <div class="df-row">
+      <div class="df-node df-n2">Handler</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n1">200 OK</div>
+      <div class="df-note"><code>{"value": "enterprise", "path": [...], "elapsed": "0.8µs"}</code></div>
+    </div>
+  </div>
+
+  <h3 style="margin-top:32px;">Write Request: Creating or Updating a Rule</h3>
+  <div class="data-flow">
+    <div class="df-row">
+      <div class="df-node df-n1">Editor Client</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n2">PUT /api/rules/:id</div>
+      <div class="df-note">Authorization: Bearer &lt;JWT&gt; — role must be ≥ editor</div>
+    </div>
+    <div class="df-row">
+      <div class="df-node df-n6">AuthRequired</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n6">RequireRole("editor")</div>
+      <div class="df-note">Validates JWT, checks role level ≥ 2. 401/403 on failure.</div>
+    </div>
+    <div class="df-row">
+      <div class="df-node df-n3">engine.ValidateRule()</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n2">Handler</div>
+      <div class="df-note">Validates depth ≤ 20, max 10 conditions, operator values, regex compilability</div>
+    </div>
+    <div class="df-row">
+      <div class="df-node df-n4">Store.UpdateRule()</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n4">Atomic transaction</div>
+      <div class="df-note">UPDATE rules SET ... AND INSERT INTO rule_versions — both or neither</div>
+    </div>
+    <div class="df-row">
+      <div class="df-node df-n5">Webhooks.Fire()</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n5">Goroutine(s)</div>
+      <div class="df-note">Async dispatch to all subscribed URLs. HMAC-SHA256 signed. Handler doesn't wait.</div>
+    </div>
+    <div class="df-row">
+      <div class="df-node df-n2">Handler</div>
+      <div class="df-arrow">→</div>
+      <div class="df-node df-n1">200 OK</div>
+      <div class="df-note">Returns updated rule object</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== RULE LIFECYCLE ===== -->
+<section id="lifecycle">
+  <div class="section-tag">Rules</div>
+  <h2>Rule Lifecycle</h2>
+  <p class="section-desc">Every change to a rule is tracked. Rollback is non-destructive — it always creates a new version.</p>
+
+  <div class="flow-steps">
+    <div class="flow-step">
+      <div class="flow-num fn-1">1</div>
+      <div class="flow-body">
+        <h4>Create Rule</h4>
+        <p>Rule inserted into <code>rules</code> table (version = 1). Simultaneously, a snapshot is saved to <code>rule_versions</code>. Both happen in one atomic transaction — never partial.</p>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num fn-2">2</div>
+      <div class="flow-body">
+        <h4>Update Rule</h4>
+        <p><code>rules</code> table updated (version increments). New snapshot appended to <code>rule_versions</code>. The <code>modified_by</code> column records which user made the change — this is the audit log.</p>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num fn-3">3</div>
+      <div class="flow-body">
+        <h4>View History</h4>
+        <p>All version snapshots are stored in <code>rule_versions</code> with <code>UNIQUE(rule_id, version)</code>. The dashboard shows a list of versions with timestamps and who changed it.</p>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num fn-4">4</div>
+      <div class="flow-body">
+        <h4>Diff Versions</h4>
+        <p>The dashboard computes diffs on-the-fly (client-side) by comparing two version snapshots. The <code>DiffView</code> component shows a side-by-side comparison of the JSON trees.</p>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num fn-5">5</div>
+      <div class="flow-body">
+        <h4>Rollback</h4>
+        <p>Rollback is non-destructive. It reads the old version from <code>rule_versions</code> and writes it as a <strong>new</strong> version (e.g., if at v5, rolling back to v2 creates v6 with v2's content). Nothing is ever deleted from version history.</p>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num fn-6">6</div>
+      <div class="flow-body">
+        <h4>Export / Import / Duplicate</h4>
+        <p>Export strips internal metadata (IDs, timestamps) and produces a portable JSON. Import upserts from that JSON. Duplicate clones a rule under a new ID, resetting version to 1.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== TECH STACK ===== -->
+<section id="stack">
+  <div class="section-tag">Technology</div>
+  <h2>Tech Stack</h2>
+  <p class="section-desc">Every choice was made for a reason, usually around the single-binary constraint.</p>
+
+  <div class="stack-grid">
+    <div class="stack-card">
+      <div class="stack-card-header">
+        <div class="stack-icon" style="background:rgba(0,172,215,0.15);">🐹</div>
+        <div><h4>Go 1.25</h4><span class="ver">github.com/faizanhussain/arbiter</span></div>
+      </div>
+      <p>Backend language. Fast compilation, single binary output, excellent stdlib for HTTP/JSON/crypto.</p>
+      <div class="why">→ Single binary is the core architectural constraint</div>
+    </div>
+    <div class="stack-card">
+      <div class="stack-card-header">
+        <div class="stack-icon" style="background:rgba(0,212,170,0.15);">🌐</div>
+        <div><h4>Chi Router</h4><span class="ver">github.com/go-chi/chi/v5</span></div>
+      </div>
+      <p>100% <code>net/http</code> compatible. Composable middleware. Idiomatic Go — no magic.</p>
+      <div class="why">→ No framework lock-in, standard interfaces</div>
+    </div>
+    <div class="stack-card">
+      <div class="stack-card-header">
+        <div class="stack-icon" style="background:rgba(51,103,145,0.2);">🗄</div>
+        <div><h4>SQLite (WAL)</h4><span class="ver">modernc.org/sqlite (pure Go)</span></div>
+      </div>
+      <p>No CGo. WAL mode enables concurrent reads. Zero external infrastructure. One file on disk.</p>
+      <div class="why">→ Zero-infra deployment, still ACID-compliant</div>
+    </div>
+    <div class="stack-card">
+      <div class="stack-card-header">
+        <div class="stack-icon" style="background:rgba(255,107,107,0.15);">🔐</div>
+        <div><h4>JWT + bcrypt</h4><span class="ver">golang-jwt/jwt/v5 + x/crypto</span></div>
+      </div>
+      <p>HS256 JWTs with 24h expiry. bcrypt at DefaultCost for passwords. Standard industry approach.</p>
+      <div class="why">→ Stateless auth, no session storage needed</div>
+    </div>
+    <div class="stack-card">
+      <div class="stack-card-header">
+        <div class="stack-icon" style="background:rgba(97,218,251,0.15);">⚛</div>
+        <div><h4>React 18 + TypeScript</h4><span class="ver">Vite build system</span></div>
+      </div>
+      <p>Frontend dashboard. Embedded into the Go binary via <code>//go:embed web/dist</code>. Dev mode proxies to <code>:8080</code>.</p>
+      <div class="why">→ Full-featured UI without separate deployment</div>
+    </div>
+    <div class="stack-card">
+      <div class="stack-card-header">
+        <div class="stack-icon" style="background:rgba(124,106,255,0.15);">✏</div>
+        <div><h4>CodeMirror 6</h4><span class="ver">@uiw/react-codemirror</span></div>
+      </div>
+      <p>~100KB vs Monaco's 4MB. JSON syntax highlighting, bracket matching, error highlighting.</p>
+      <div class="why">→ Bundle size matters when everything is embedded</div>
+    </div>
+    <div class="stack-card">
+      <div class="stack-card-header">
+        <div class="stack-icon" style="background:rgba(167,139,250,0.15);">🕸</div>
+        <div><h4>ReactFlow</h4><span class="ver">@xyflow/react</span></div>
+      </div>
+      <p>Interactive drag-and-drop tree visualization. Renders the rule's condition tree as connected nodes.</p>
+      <div class="why">→ Visual understanding of complex nested trees</div>
+    </div>
+    <div class="stack-card">
+      <div class="stack-card-header">
+        <div class="stack-icon" style="background:rgba(167,139,250,0.15);">🔷</div>
+        <div><h4>WebAssembly</h4><span class="ver">GOOS=js GOARCH=wasm</span></div>
+      </div>
+      <p>Same Go engine compiled to WASM. Runs in the browser. ~0.23µs vs ~1.2ms for HTTP. 5,000x faster for bulk evaluations.</p>
+      <div class="why">→ Same engine code, zero duplication, browser-native speed</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== DEPLOYMENT ===== -->
+<section id="deploy">
+  <div class="section-tag">Deployment</div>
+  <h2>Running Arbiter</h2>
+
+  <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:24px;">
+    <div>
+      <h3 style="font-size:0.95rem; color:var(--accent2); margin-bottom:12px;">Development</h3>
+      <pre><code><span class="cm"># Backend only</span>
+go run ./cmd/arbiter
+
+<span class="cm"># Backend + frontend dev</span>
+make run            <span class="cm"># Go server on :8080</span>
+cd web && npm run dev  <span class="cm"># React on :5173</span>
+<span class="cm"># Vite proxies /api → :8080</span></code></pre>
+    </div>
+    <div>
+      <h3 style="font-size:0.95rem; color:var(--accent2); margin-bottom:12px;">Production Build</h3>
+      <pre><code><span class="cm"># Build everything into one binary</span>
+make build
+
+<span class="cm"># Runs as single process</span>
+./arbiter
+<span class="cm"># Serves web UI + API on :8080</span></code></pre>
+    </div>
+  </div>
+
+  <h3 style="font-size:0.95rem; color:var(--accent2); margin-bottom:12px;">Docker (3-stage build)</h3>
+  <pre><code><span class="cm"># Stage 1: Node — builds React frontend</span>
+node:20-alpine → npm ci && npm run build → web/dist/
+
+<span class="cm"># Stage 2: Go — builds the binary</span>
+golang:1.23-alpine → CGO_ENABLED=0 go build → ./arbiter
+
+<span class="cm"># Stage 3: Runtime</span>
+alpine:3.19 + ca-certificates → COPY binary → ./arbiter
+EXPOSE 8080  |  VOLUME /data  |  ENV ARBITER_DB_PATH=/data/arbiter.db</code></pre>
+
+  <h3 style="font-size:0.95rem; color:var(--accent2); margin-bottom:12px; margin-top:24px;">Environment Variables</h3>
+  <table class="env-table">
+    <thead><tr><th>Variable</th><th>Default</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>ARBITER_DB_PATH</code></td>
+        <td><code>arbiter.db</code></td>
+        <td>Path to the SQLite database file</td>
+      </tr>
+      <tr>
+        <td><code>PORT</code></td>
+        <td><code>8080</code></td>
+        <td>HTTP listen port</td>
+      </tr>
+      <tr>
+        <td><code>ARBITER_JWT_SECRET</code></td>
+        <td>Auto-generated (random 32 bytes)</td>
+        <td>JWT signing secret. Set this in production — without it, tokens invalidate on restart.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <strong>First-run defaults:</strong> Arbiter seeds <code>admin / admin</code> on first start with an empty database. The server logs a warning to change this password immediately. Set <code>ARBITER_JWT_SECRET</code> in production or tokens will be invalidated on every restart.
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== VERSIONS ===== -->
+<section id="versions">
+  <div class="section-tag">History</div>
+  <h2>Version History</h2>
+
+  <div class="timeline">
+    <div class="timeline-item">
+      <div class="timeline-ver">v1.0.0 — March 31, 2026</div>
+      <h4>Foundation</h4>
+      <ul>
+        <li>Core rule engine (evaluate, operators, validate)</li>
+        <li>SQLite storage with WAL mode</li>
+        <li>All 10 operators including <code>pct</code></li>
+        <li>AND/OR combinators, path tracing</li>
+        <li>Rule versioning and rollback</li>
+        <li>Import/export of rules</li>
+        <li>React dashboard with CodeMirror 6</li>
+        <li>14 REST API endpoints</li>
+        <li>Dockerfile and CI</li>
+      </ul>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-ver">v2.0.0 — March 31, 2026</div>
+      <h4>Enterprise Features</h4>
+      <ul>
+        <li>Auth/RBAC — JWT + bcrypt, 3 roles (admin/editor/viewer)</li>
+        <li>Webhooks — async HMAC-SHA256 signed delivery, 4 events</li>
+        <li>Composite rules — 4 strategies + DFS cycle detection</li>
+        <li>ReactFlow visual tree editor (drag-and-drop)</li>
+        <li>Go SDK — typed client library (14 methods)</li>
+        <li>WASM evaluation — same engine, browser-side, ~0.23µs</li>
+        <li>Makefile with build/test/wasm targets</li>
+      </ul>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-ver">v3.0.0 — March 31, 2026</div>
+      <h4>Operations & Governance</h4>
+      <ul>
+        <li>Environment/namespace support (production/staging/development)</li>
+        <li>Scheduled activation — <code>active_from</code> / <code>active_until</code> timestamps</li>
+        <li>Audit log — <code>modified_by</code> column on every version snapshot</li>
+        <li>User management UI — admin can create/list accounts in dashboard</li>
+        <li>Environment filter in sidebar and TopBar</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== DESIGN PRINCIPLES ===== -->
+<section id="principles">
+  <div class="section-tag">Design</div>
+  <h2>Design Principles</h2>
+
+  <div class="principles-grid">
+    <div class="principle">
+      <div class="principle-icon">📦</div>
+      <h4>Zero Infrastructure</h4>
+      <p>No Postgres, no Redis, no message queues. One Go binary + one SQLite file. Deploy anywhere — a VPS, a container, a Raspberry Pi.</p>
+    </div>
+    <div class="principle">
+      <div class="principle-icon">🧩</div>
+      <h4>Pure Engine</h4>
+      <p>The <code>pkg/engine</code> package has zero external imports and zero I/O. It can be unit-tested directly, used in any Go program, or compiled to WASM.</p>
+    </div>
+    <div class="principle">
+      <div class="principle-icon">🔒</div>
+      <h4>Non-Destructive History</h4>
+      <p>Rollback never overwrites — it creates a new version. Version history is append-only. You can always see who changed what and when.</p>
+    </div>
+    <div class="principle">
+      <div class="principle-icon">⚡</div>
+      <h4>Speed Without Infra</h4>
+      <p>Sub-microsecond evaluation via WASM. Sub-millisecond via HTTP. Concurrent reads via WAL mode. No external caches needed.</p>
+    </div>
+    <div class="principle">
+      <div class="principle-icon">🎯</div>
+      <h4>Unified Model</h4>
+      <p>Feature flags, decision trees, kill switches — all the same engine, same API, same dashboard. One mental model to learn.</p>
+    </div>
+    <div class="principle">
+      <div class="principle-icon">🛡</div>
+      <h4>Defense in Depth</h4>
+      <p>Max tree depth 20. Max 10 conditions per group. Max combinator depth 3. Regex cache. Eval history pruning at 1,000 entries. No unbounded operations.</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== QUICK START ===== -->
+<section id="quickstart">
+  <div class="section-tag">Quick Start</div>
+  <h2>Getting Started</h2>
+
+  <div class="flow-steps">
+    <div class="flow-step">
+      <div class="flow-num fn-1">1</div>
+      <div class="flow-body">
+        <h4>Run the server</h4>
+        <pre><code>make build
+./arbiter
+<span class="cm"># Open http://localhost:8080 → login with admin/admin</span></code></pre>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num fn-2">2</div>
+      <div class="flow-body">
+        <h4>Explore the seeded examples</h4>
+        <p>4 rules are pre-loaded: <code>pricing_tier</code>, <code>dark_mode_rollout</code>, <code>new_user_onboarding</code>, <code>emergency_shutdown</code>. Click any rule → Test tab → enter a context and evaluate.</p>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num fn-3">3</div>
+      <div class="flow-body">
+        <h4>Evaluate via API</h4>
+        <pre><code>curl -X POST http://localhost:8080/api/rules/pricing_tier/evaluate \
+  -H "Content-Type: application/json" \
+  -d '{"context": {"employees": 150}}'
+
+<span class="cm"># Response:</span>
+{"value": "enterprise", "path": [...], "elapsed": "0.8µs"}</code></pre>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num fn-4">4</div>
+      <div class="flow-body">
+        <h4>Use the Go SDK</h4>
+        <pre><code>client := arbiter.NewClient("http://localhost:8080")
+token, _ := client.Login(ctx, "admin", "admin")
+client = client.WithAuth(token)
+result, _ := client.Evaluate(ctx, "pricing_tier",
+    map[string]any{"employees": 150})
+fmt.Println(result.Value) <span class="cm">// "enterprise"</span></code></pre>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num fn-5">5</div>
+      <div class="flow-body">
+        <h4>Create your own rule</h4>
+        <p>Dashboard → click "+" → give it a name and ID → choose type → edit the tree in the JSON editor or Visual tab → Save. Immediately evaluatable via API.</p>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num fn-6">6</div>
+      <div class="flow-body">
+        <h4>Read the source in this order</h4>
+        <p>
+          <code>pkg/engine/types.go</code> →
+          <code>pkg/engine/evaluate.go</code> →
+          <code>pkg/engine/operators.go</code> →
+          <code>pkg/store/migrations.go</code> →
+          <code>pkg/api/routes.go</code> →
+          <code>pkg/api/handlers.go</code> →
+          <code>pkg/auth/auth.go</code> →
+          <code>web/src/App.tsx</code>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout success" style="margin-top:32px;">
+    <strong>Pro tip:</strong> Run <code>go test ./... -v</code> to see all tests pass and understand what each package guarantees. The test files are excellent documentation of edge cases (falsy leaf values, cycle detection, pct determinism, rollback immutability).
+  </div>
+</section>
+
+</main>
+
+<footer>
+  Arbiter v3.0.0 — Project Overview | Single binary, zero infrastructure, unified rule engine
+</footer>
+
+</body>
+</html>

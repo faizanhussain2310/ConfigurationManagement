@@ -34,6 +34,8 @@ Inverse of `eq`. Returns `true` when `eq` would return `false`.
 
 Compare two numeric values. Both sides are coerced to float64.
 
+**Fails safe:** If either operand is not numeric (e.g. string, array, null), the operator returns `false` and the engine records `reason: TYPE_MISMATCH`. Previously the comparison silently succeeded via string coercion.
+
 ```json
 {"field": "user.age", "op": "gte", "value": 18}
 {"field": "cart.total", "op": "lt", "value": 100.50}

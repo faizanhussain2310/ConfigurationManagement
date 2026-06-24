@@ -5,6 +5,7 @@ Arbiter treats every configuration decision as a **decision tree**. Context goes
 A feature flag? It's a tree with one leaf: `true` or `false`.
 A pricing calculator? It's a tree with branches that check `org.employees` and return `"starter"`, `"team"`, or `"enterprise"`.
 A percentage rollout? It's a tree where the condition uses the `pct` operator to deterministically bucket users.
+A static config value? It's a `config` rule with a `default_value` and an optional override tree that only kicks in when the context matches.
 
 Same engine. Same API. Same dashboard.
 
@@ -129,6 +130,10 @@ Every evaluation returns a `path` array showing exactly why the engine returned 
 ```
 
 No other open source tool does this at the tree level. When a user reports "I got the wrong feature flag value," you look at the path and see exactly which branch was taken and why.
+
+For deeper diagnostics, every evaluation also returns a `reason` code (`MATCH`, `TREE_INCOMPLETE`, `DEFAULT_VALUE`, `OUTSIDE_SCHEDULE`, `TYPE_MISMATCH`, `ERROR`) plus a `reason_message`. The path tells you *where* you went; the reason tells you *why* you stopped.
+
+## Config: Value-First, Tree Optional
 
 ## The Value Problem (false, 0, "")
 

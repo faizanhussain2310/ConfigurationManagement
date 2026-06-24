@@ -114,6 +114,8 @@ Arbiter has strict layer boundaries. Each layer only depends on the one below it
 
 **Why strict layers matter**: The engine package has no imports from store or api. You can use it as a standalone library, compile it to WASM, or test it without a database. The store package imports engine only for type definitions (Rule, EvalResult). It never calls Evaluate(). The api package is the only place where all three concerns (HTTP, persistence, evaluation) come together.
 
+> **Eval history is written asynchronously** (fire-and-forget, after the response is sent). Entries may be missing if the server restarts between an evaluation and its history write. This is deliberate — a history-write failure must never fail a successful evaluation. **Do not rely on eval history for billing, compliance, or audit.**
+
 ## Data Flow: Rule Evaluation
 
 The most important flow in the system. Here's what happens when a client calls `POST /api/rules/pricing_tier/evaluate`:
@@ -281,24 +283,35 @@ Rule mutation (create/update/delete)
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/health` | Server health check |
-| GET | `/api/rules?limit=50&offset=0&environment=production` | List rules with pagination and optional environment filter |
+| GET | `/api/rules?limit=50&offset=0&environment=production` | List rules with pagination |
 | GET | `/api/rules/{id}` | Get a single rule |
-| POST | `/api/rules/{id}/evaluate` | Evaluate a rule against a context |
-| POST | `/api/evaluate` | Batch evaluate multiple rules |
-| GET | `/api/rules/{id}/history?limit=50&offset=0` | Evaluation history |
 | GET | `/api/rules/{id}/versions` | List all versions |
+| GET | `/api/rules/{id}/versions/{version}` | Full version snapshot (GAP-022) |
+| GET | `/api/rules/{id}/history?limit=50&offset=0` | Evaluation history |
 | GET | `/api/rules/{id}/export` | Download rule as JSON |
 | POST | `/api/auth/login` | Login, returns JWT |
+| POST | `/api/auth/refresh` | Renew JWT before expiry (GAP-019) |
+
+### Evaluate Endpoints (opt-in API-key auth)
+
+Read endpoints are always public. Evaluate endpoints are public **until the first API key is created**, then require a valid JWT or `X-API-Key` header (GAP-001).
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/rules/{id}/evaluate` | Evaluate a rule against a context |
+| POST | `/api/evaluate` | Batch evaluate multiple rules |
+| GET | `/api/config/{key}` | Read a config value |
+| POST | `/api/config/{key}/evaluate` | Evaluate a config with override tree |
 
 ### Editor+ Endpoints (requires editor or admin role)
 
 | Method | Path | Description |
 |--------|------|-------------|
 | POST | `/api/rules` | Create a new rule |
-| PUT | `/api/rules/{id}` | Update a rule (creates new version) |
+| PUT | `/api/rules/{id}` | Update a rule (creates new version). Checks `WHERE version=?` — 409 on conflict |
 | DELETE | `/api/rules/{id}` | Delete a rule (cascades to versions + history) |
 | POST | `/api/rules/{id}/rollback/{version}` | Rollback to a previous version |
-| POST | `/api/rules/{id}/duplicate` | Duplicate a rule with new ID |
+| POST | `/api/rules/{id}/duplicate` | Duplicate a rule with random `-copy-<hex>` suffix |
 | POST | `/api/rules/import` | Import a rule from JSON |
 
 ### Admin Endpoints (requires admin role)
@@ -311,8 +324,14 @@ Rule mutation (create/update/delete)
 | POST | `/api/webhooks` | Create webhook subscription |
 | GET | `/api/webhooks` | List webhook subscriptions |
 | DELETE | `/api/webhooks/{id}` | Delete webhook subscription |
+| GET | `/api/webhooks/{id}/deliveries` | Webhook delivery log (GAP-004) |
+| POST | `/api/admin/api-keys` | Create API key |
+| GET | `/api/admin/api-keys` | List API keys |
+| DELETE | `/api/admin/api-keys/{id}` | Revoke API key |
 
 ## Database Schema
+
+> See `docs/data-model.md` for the full schema source of truth, including DDL.
 
 ```
 ┌──────────────────────────────┐       ┌──────────────────────────────────┐
@@ -323,7 +342,7 @@ Rule mutation (create/update/delete)
 │ description TEXT              │       │ version INTEGER                  │
 │ type TEXT (feature_flag|     │       │ name, description, type, tree    │
 │   decision_tree|kill_switch| │       │ default_value, status            │
-│   composite)                 │       │ environment TEXT                  │
+│   composite|config)           │       │ environment TEXT                  │
 │ version INTEGER              │       │ active_from DATETIME nullable     │
 │ tree TEXT (JSON)             │       │ active_until DATETIME nullable    │
 │ default_value TEXT (JSON)    │       │ modified_by TEXT                  │
@@ -347,10 +366,29 @@ Rule mutation (create/update/delete)
 │ id INTEGER PK AUTOINCREMENT  │       │ id INTEGER PK AUTOINCREMENT      │
 │ username TEXT UNIQUE NOT NULL │       │ url TEXT NOT NULL                 │
 │ password_hash TEXT NOT NULL   │       │ events TEXT DEFAULT '*'           │
-│ role TEXT (admin|editor|     │       │ secret TEXT                       │
+│ role TEXT (admin|editor|     │       │ secret TEXT (may hold enc:*)     │
 │   viewer)                    │       │ active INTEGER DEFAULT 1          │
 │ created_at DATETIME          │       │ created_at DATETIME              │
 └──────────────────────────────┘       └──────────────────────────────────┘
+
+┌──────────────────────────────┐       ┌──────────────────────────────────┐
+│    webhook_deliveries        │       │       webhook_events             │
+├──────────────────────────────┤       ├──────────────────────────────────┤
+│ id INTEGER PK AUTOINCREMENT  │       │ id INTEGER PK AUTOINCREMENT      │
+│ webhook_id INT FK            │       │ rule_id TEXT                       │
+│ event TEXT                   │       │ name TEXT                         │
+│ payload TEXT                 │       │ created_at DATETIME              │
+│ status TEXT (pending|        │       └──────────────────────────────────┘
+│   success|failed)            │
+│ attempts INT DEFAULT 0       │       ┌──────────────────────────────────┐
+│ next_retry DATETIME          │       │          api_keys                │
+│ last_error TEXT              │       ├──────────────────────────────────┤
+│ created_at DATETIME          │       │ id INTEGER PK AUTOINCREMENT      │
+└──────────────────────────────┘       │ name TEXT NOT NULL                │
+                                       │ key_hash TEXT NOT NULL            │
+                                       │ last_used_at DATETIME             │
+                                       │ created_at DATETIME              │
+                                       └──────────────────────────────────┘
 
 ┌──────────────────────────────┐
 │         _meta                │
@@ -358,12 +396,12 @@ Rule mutation (create/update/delete)
 │ key TEXT PK                  │  ← Tracks system state (e.g., "seeded_at")
 │ value TEXT                   │
 └──────────────────────────────┘
+```
 
 Indexes:
   idx_eval_history_rule_id     ON eval_history(rule_id, created_at DESC)
   idx_rule_versions_rule_id    ON rule_versions(rule_id, version DESC)
   idx_rules_environment        ON rules(environment)
-```
 
 Cascade behavior: deleting a rule automatically deletes all its versions and evaluation history (ON DELETE CASCADE).
 
@@ -486,6 +524,9 @@ FROM alpine:3.19
 Result: ~15MB container image. Single binary. No runtime dependencies.
 
 Environment variables:
-- `ARBITER_DB_PATH` - SQLite file path (default: `arbiter.db`)
-- `PORT` - HTTP port (default: `8080`)
-- `ARBITER_JWT_SECRET` - JWT signing key (auto-generated if not set)
+- `ARBITER_ENV` — Set to `production` for fail-fast JWT (no dev defaults)
+- `ARBITER_DB_PATH` — SQLite file path (default: `arbiter.db`)
+- `PORT` — HTTP port (default: `8080`)
+- `ARBITER_JWT_SECRET` — JWT signing key (auto-generated if not set)
+- `ARBITER_MASTER_KEY` — AES-256-GCM key for encrypting webhook secrets (optional, backward compatible)
+- `ARBITER_ALLOWED_ORIGINS` — CORS allow-list (comma-separated; `*` for dev)
