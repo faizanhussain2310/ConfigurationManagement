@@ -70,3 +70,19 @@ func (h *Handler) DeleteWebhook(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
+
+// ListWebhookDeliveries handles GET /api/webhooks/{id}/deliveries (admin only).
+func (h *Handler) ListWebhookDeliveries(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid webhook ID")
+		return
+	}
+	limit, offset := parsePagination(r, 50, 100)
+	deliveries, err := h.Store.ListDeliveries(r.Context(), id, limit, offset)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"deliveries": deliveries})
+}

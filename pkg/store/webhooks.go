@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/faizanhussain/arbiter/pkg/crypto"
@@ -31,6 +32,20 @@ func (s *Store) CreateWebhook(ctx context.Context, url, events, secret string) (
 		return nil, err
 	}
 	id, _ := result.LastInsertId()
+
+	// Populate normalized events (skip "*", handled by wildcard column).
+	if events != "*" {
+		for _, ev := range strings.Split(events, ",") {
+			ev = strings.TrimSpace(ev)
+			if ev == "" {
+				continue
+			}
+			_, _ = s.writeDB.ExecContext(ctx,
+				`INSERT OR IGNORE INTO webhook_events (webhook_id, event) VALUES (?, ?)`,
+				int(id), ev)
+		}
+	}
+
 	return &Webhook{
 		ID:        int(id),
 		URL:       url,
@@ -69,11 +84,14 @@ func (s *Store) ListWebhooks(ctx context.Context) ([]Webhook, error) {
 	return hooks, rows.Err()
 }
 
-// GetActiveWebhooks returns active webhooks matching the given event.
+// GetActiveWebhooks returns active webhooks subscribed to the given event, matching
+// either the wildcard (events='*') or an exact row in webhook_events (GAP-012).
 func (s *Store) GetActiveWebhooks(ctx context.Context, event string) ([]Webhook, error) {
 	rows, err := s.readDB.QueryContext(ctx,
-		`SELECT id, url, events, secret, active, created_at FROM webhook_subscriptions
-		 WHERE active = 1 AND (events = '*' OR events LIKE '%' || ? || '%')`, event)
+		`SELECT DISTINCT w.id, w.url, w.events, w.secret, w.active, w.created_at
+		 FROM webhook_subscriptions w
+		 LEFT JOIN webhook_events e ON e.webhook_id = w.id
+		 WHERE w.active = 1 AND (w.events = '*' OR e.event = ?)`, event)
 	if err != nil {
 		return nil, err
 	}

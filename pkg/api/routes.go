@@ -96,6 +96,7 @@ func NewRouter(s *store.Store, authCfg *auth.Config, webFS fs.FS) http.Handler {
 		r.Post("/api/webhooks", h.CreateWebhook)
 		r.Get("/api/webhooks", h.ListWebhooks)
 		r.Delete("/api/webhooks/{id}", h.DeleteWebhook)
+		r.Get("/api/webhooks/{id}/deliveries", h.ListWebhookDeliveries)
 	})
 
 	// API key management (admin only)

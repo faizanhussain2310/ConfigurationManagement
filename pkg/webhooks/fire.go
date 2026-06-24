@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -70,7 +71,6 @@ func (d *Dispatcher) fireAsync(event, ruleID string, data any) {
 		Timestamp: time.Now().UTC().Format(time.RFC3339),
 		Data:      data,
 	}
-
 	body, err := json.Marshal(payload)
 	if err != nil {
 		log.Printf("webhook: failed to marshal payload: %v", err)
@@ -78,36 +78,33 @@ func (d *Dispatcher) fireAsync(event, ruleID string, data any) {
 	}
 
 	for _, hook := range hooks {
-		go d.deliver(hook, body)
+		if _, err := d.Store.EnqueueDelivery(ctx, hook.ID, event, body); err != nil {
+			log.Printf("webhook: enqueue failed for hook %d: %v", hook.ID, err)
+		}
 	}
 }
 
-func (d *Dispatcher) deliver(hook store.Webhook, body []byte) {
-	req, err := http.NewRequest("POST", hook.URL, bytes.NewReader(body))
+// deliver performs a single signed POST and returns an error on failure (used by the
+// retry worker).
+func (d *Dispatcher) deliver(url, secret string, body []byte) error {
+	req, err := http.NewRequest("POST", url, bytes.NewReader(body))
 	if err != nil {
-		log.Printf("webhook: bad URL %s: %v", hook.URL, err)
-		return
+		return err
 	}
-
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "Arbiter-Webhook/1.0")
-
-	// HMAC signature if secret is set
-	if hook.Secret != "" {
-		mac := hmac.New(sha256.New, []byte(hook.Secret))
+	if secret != "" {
+		mac := hmac.New(sha256.New, []byte(secret))
 		mac.Write(body)
-		sig := hex.EncodeToString(mac.Sum(nil))
-		req.Header.Set("X-Arbiter-Signature", "sha256="+sig)
+		req.Header.Set("X-Arbiter-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	}
-
 	resp, err := d.Client.Do(req)
 	if err != nil {
-		log.Printf("webhook: delivery failed to %s: %v", hook.URL, err)
-		return
+		return err
 	}
-	resp.Body.Close()
-
+	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
-		log.Printf("webhook: %s returned %d", hook.URL, resp.StatusCode)
+		return fmt.Errorf("endpoint returned %d", resp.StatusCode)
 	}
+	return nil
 }

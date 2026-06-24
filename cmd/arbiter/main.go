@@ -13,6 +13,7 @@ import (
 	"github.com/faizanhussain/arbiter/pkg/auth"
 	"github.com/faizanhussain/arbiter/pkg/crypto"
 	"github.com/faizanhussain/arbiter/pkg/store"
+	"github.com/faizanhussain/arbiter/pkg/webhooks"
 )
 
 func main() {
@@ -75,6 +76,11 @@ func main() {
 	// Create router with embedded web assets
 	webFS := getWebFS()
 	router := api.NewRouter(s, authCfg, webFS)
+
+	// Start the webhook delivery worker.
+	workerCtx, cancelWorker := context.WithCancel(context.Background())
+	defer cancelWorker()
+	go webhooks.NewDispatcher(s).StartWorker(workerCtx)
 
 	srv := &http.Server{
 		Addr:         ":" + port,
