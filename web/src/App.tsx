@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { Rule } from './api/client'
 import { useRules } from './hooks/useRules'
 import { AuthProvider, useAuth } from './hooks/useAuth'
@@ -23,6 +23,21 @@ function Dashboard() {
   const [tab, setTab] = useState<Tab>('editor')
   const [adminView, setAdminView] = useState<AdminView>(null)
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
+  const [draftTree, setDraftTree] = useState<any>(null)
+  const [treeDirty, setTreeDirty] = useState(false)
+
+  // Reset the working tree whenever a different rule (or version) is selected.
+  useEffect(() => {
+    if (selectedRule) {
+      setDraftTree(selectedRule.tree)
+      setTreeDirty(false)
+    }
+  }, [selectedRule?.id, selectedRule?.version])
+
+  const handleTreeChange = useCallback((next: any) => {
+    setDraftTree(next)
+    setTreeDirty(true)
+  }, [])
 
   const showToast = useCallback((msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type })
@@ -80,13 +95,18 @@ function Dashboard() {
             {tab === 'editor' && (
               <Editor
                 rule={selectedRule}
-                onSave={(updated) => { setSelectedRule(updated); handleRuleChange(); showToast('Rule saved') }}
+                draftTree={draftTree}
+                onTreeChange={handleTreeChange}
+                treeDirty={treeDirty}
+                onSave={(updated) => { setSelectedRule(updated); setTreeDirty(false); handleRuleChange(); showToast('Rule saved') }}
                 onDelete={() => { setSelectedRule(null); handleRuleChange(); showToast('Rule deleted') }}
                 showToast={showToast}
               />
             )}
             {tab === 'test' && <TestPanel rule={selectedRule} />}
-            {tab === 'visual' && <TreeEditor tree={selectedRule.tree} />}
+            {tab === 'visual' && (
+              <TreeEditor tree={draftTree ?? selectedRule.tree} onChange={handleTreeChange} />
+            )}
             {tab === 'history' && <HistoryView rule={selectedRule} onRollback={(r) => { setSelectedRule(r); handleRuleChange(); showToast(`Rolled back to v${r.version - 1}`) }} />}
           </>
         ) : (

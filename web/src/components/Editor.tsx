@@ -5,12 +5,15 @@ import { Rule, api } from '../api/client'
 
 interface Props {
   rule: Rule
+  draftTree: any
+  onTreeChange: (tree: any) => void
+  treeDirty: boolean
   onSave: (rule: Rule) => void
   onDelete: () => void
   showToast: (msg: string, type?: 'success' | 'error') => void
 }
 
-export default function Editor({ rule, onSave, onDelete, showToast }: Props) {
+export default function Editor({ rule, draftTree, onTreeChange, treeDirty, onSave, onDelete, showToast }: Props) {
   const [name, setName] = useState(rule.name)
   const [description, setDescription] = useState(rule.description)
   const [type, setType] = useState(rule.type)
@@ -18,7 +21,7 @@ export default function Editor({ rule, onSave, onDelete, showToast }: Props) {
   const [environment, setEnvironment] = useState(rule.environment || 'production')
   const [activeFrom, setActiveFrom] = useState(rule.active_from || '')
   const [activeUntil, setActiveUntil] = useState(rule.active_until || '')
-  const [treeJson, setTreeJson] = useState(JSON.stringify(rule.tree, null, 2))
+  const [treeJson, setTreeJson] = useState(JSON.stringify(draftTree ?? rule.tree, null, 2))
   const [defaultJson, setDefaultJson] = useState(
     rule.default_value != null ? JSON.stringify(rule.default_value, null, 2) : ''
   )
@@ -33,10 +36,15 @@ export default function Editor({ rule, onSave, onDelete, showToast }: Props) {
     setEnvironment(rule.environment || 'production')
     setActiveFrom(rule.active_from || '')
     setActiveUntil(rule.active_until || '')
-    setTreeJson(JSON.stringify(rule.tree, null, 2))
+    setTreeJson(JSON.stringify(draftTree ?? rule.tree, null, 2))
     setDefaultJson(rule.default_value != null ? JSON.stringify(rule.default_value, null, 2) : '')
     setJsonError(null)
   }, [rule.id, rule.version])
+
+  useEffect(() => {
+    // When the visual editor mutates the shared tree, reflect it in the JSON view.
+    setTreeJson(JSON.stringify(draftTree ?? rule.tree, null, 2))
+  }, [draftTree])
 
   const handleSave = async () => {
     let tree: any
@@ -127,6 +135,7 @@ export default function Editor({ rule, onSave, onDelete, showToast }: Props) {
               <option value="decision_tree">Decision Tree</option>
               <option value="kill_switch">Kill Switch</option>
               <option value="composite">Composite</option>
+              <option value="config">Config</option>
             </select>
           </div>
           <div className="form-group">
@@ -183,7 +192,10 @@ export default function Editor({ rule, onSave, onDelete, showToast }: Props) {
         )}
         <CodeMirror
           value={treeJson}
-          onChange={setTreeJson}
+          onChange={(val) => {
+            setTreeJson(val)
+            try { onTreeChange(JSON.parse(val)) } catch { /* keep last valid tree */ }
+          }}
           extensions={[json()]}
           theme="dark"
           height="300px"
@@ -206,6 +218,7 @@ export default function Editor({ rule, onSave, onDelete, showToast }: Props) {
       </div>
 
       <div className="actions">
+        {treeDirty && <span className="unsaved-indicator">unsaved changes</span>}
         <button className="primary" onClick={handleSave} disabled={saving}>
           {saving ? 'Saving...' : 'Save'}
         </button>
