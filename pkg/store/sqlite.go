@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -651,3 +652,32 @@ func nullableTime(t *time.Time) sql.NullTime {
 	}
 	return sql.NullTime{Time: *t, Valid: true}
 }
+
+// isBusyErr reports whether an error is a transient SQLite busy/locked error worth
+// retrying.
+func isBusyErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "sqlite_busy") ||
+		strings.Contains(msg, "database is locked") ||
+		strings.Contains(msg, "database table is locked")
+}
+
+// withWriteRetry runs fn, retrying up to 3 times with linear backoff (50/100/150ms)
+// ONLY on transient busy errors. All other errors return immediately.
+func withWriteRetry(fn func() error) error {
+	var err error
+	for attempt := 0; attempt < 4; attempt++ {
+		err = fn()
+		if err == nil || !isBusyErr(err) {
+			return err
+		}
+		time.Sleep(time.Duration(50*(attempt+1)) * time.Millisecond)
+	}
+	return err
+}
+
+// WithWriteRetryForTest exposes withWriteRetry for tests.
+func WithWriteRetryForTest(fn func() error) error { return withWriteRetry(fn) }
