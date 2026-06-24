@@ -62,22 +62,40 @@ SQLite (zero deps)          ✅       ❌(PG)    ❌(PG)   ✅      N/A
 * Zen uses decision tables (rows/columns), not trees (if/then/else)
 ```
 
+## Development Workflow
+
+| Change | Command |
+|--------|---------|
+| Backend-only | `go run ./cmd/arbiter/` |
+| Frontend (live reload) | `cd web && npm run dev` (Vite) + `go run -tags dev ./cmd/arbiter/` |
+| Frontend tests | `cd web && npm run test` |
+| Backend tests | `go test ./... -count=1` |
+| Full rebuild (embed dist) | `make build` |
+| WASM engine | `make wasm` |
+
+> Because `web/dist/` is embedded via `//go:embed`, any UI change requires both `npm run build` and `go build` (or just `make build`). The `-tags dev` flag serves the frontend from disk for live development.
+
 ## API
 
 ```
 POST   /api/rules                        Create a rule
 GET    /api/rules?limit=50&offset=0      List all rules (paginated)
 GET    /api/rules/:id                    Get a rule
-PUT    /api/rules/:id                    Update a rule (creates new version)
+PUT    /api/rules/:id                    Update a rule (version-aware, 409 on conflict)
 DELETE /api/rules/:id                    Delete a rule (cascade)
-POST   /api/rules/:id/evaluate           Evaluate with context
+POST   /api/rules/:id/evaluate           Evaluate with context (opt-in API-key auth)
 POST   /api/evaluate                     Batch evaluate multiple rules
+GET    /api/config/:key                  Read a config value
+POST   /api/config/:key/evaluate         Evaluate a config with override tree
 GET    /api/rules/:id/history            Evaluation history (paginated)
 GET    /api/rules/:id/versions           Version history
+GET    /api/rules/:id/versions/:version  Full version snapshot
 POST   /api/rules/:id/rollback/:version  Rollback to a version (creates v+1)
-POST   /api/rules/:id/duplicate          Duplicate a rule
+POST   /api/rules/:id/duplicate          Duplicate a rule (random suffix)
 GET    /api/rules/:id/export             Export as JSON
 POST   /api/rules/import                 Import from JSON
+POST   /api/auth/refresh                 Renew JWT
+GET    /api/webhooks/:id/deliveries      Delivery log
 GET    /api/health                       Health check
 ```
 

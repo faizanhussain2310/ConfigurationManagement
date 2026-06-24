@@ -2,6 +2,47 @@
 
 All notable changes to Arbiter are documented in this file.
 
+## [Unreleased]
+
+### Security (GAP-001/014/023)
+- JWT fail-fast in production (`ARBITER_ENV=production` disables dev defaults)
+- AES-256-GCM encryption for webhook secrets (`pkg/crypto`)
+- Opt-in API-key auth on evaluate endpoints (public until first key created)
+- CORS allow-list (`ARBITER_ALLOWED_ORIGINS`)
+- Default-credential warning banner in dashboard
+
+### Evaluation Correctness (GAP-009/024/025/026)
+- Numeric operators (`gt/gte/lt/lte`) return `false` on type mismatch (fails safe)
+- Double-checked locking in regex cache
+- `EvalResult.Reason/ReasonMessage` with 6 canonical codes: `MATCH`, `TREE_INCOMPLETE`, `DEFAULT_VALUE`, `OUTSIDE_SCHEDULE`, `TYPE_MISMATCH`, `ERROR`
+
+### Data Integrity (GAP-005/017/027)
+- Optimistic locking on `UpdateRule` (`WHERE id=? AND version=?` → 409 on conflict)
+- Bounded retry for `SQLITE_BUSY` (`withWriteRetry`)
+- O(1) random-suffix duplicate (`-copy-<hex>`)
+- Activation guardrail: incomplete trees blocked when activating a draft
+
+### Session Management (GAP-006/019)
+- `POST /api/auth/refresh` with 5-min grace window
+- Silent client retry on 401 + proactive focus-driven refresh when < 1h to expiry
+
+### Webhook Durability (GAP-004/010/012)
+- `webhook_deliveries` + `webhook_events` tables
+- Delivery queue with exponential backoff (1s→5s→30s→5min, max 5 attempts)
+- Normalized exact-match event query
+- `GET /api/webhooks/:id/deliveries`
+
+### Config Type (GAP-017)
+- Native `config` rule type with `default_value` + optional override tree
+- `GET /api/config/:key` + `POST|GET /api/config/:key/evaluate`
+
+### Frontend (GAP-020/021/022)
+- Vitest + React Testing Library test harness
+- Debounced rule-ID availability check (400ms)
+- Shared `draftTree` state between JSON Editor and Visual TreeEditor
+- Node-level structural version diff (`treeDiff.ts`, `DiffView.tsx` rewrite)
+- Single-version endpoint: `GET /api/rules/:id/versions/:version`
+
 ## [3.0.0] - 2026-03-31
 
 ### Added

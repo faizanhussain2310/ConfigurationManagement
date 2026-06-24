@@ -9,13 +9,18 @@ This doc explains the database schema, how the tables relate, and the versioning
 ```sql
 CREATE TABLE rules (
     id TEXT PRIMARY KEY,               -- user-chosen, e.g. "pricing_tier"
-    name TEXT NOT NULL,                -- display name, e.g. "Pricing Tier"
+    name TEXT NOT NULL,                -- display name
     description TEXT DEFAULT '',       -- optional description
-    type TEXT NOT NULL,                -- one of: feature_flag, decision_tree, kill_switch
+    type TEXT NOT NULL                -- feature_flag|decision_tree|kill_switch|composite|config
+        CHECK(type IN ('feature_flag','decision_tree','kill_switch','composite','config')),
     version INTEGER NOT NULL DEFAULT 1,-- current version number
     tree TEXT NOT NULL,                -- the decision tree as JSON
     default_value TEXT,                -- optional default value as JSON (nullable)
-    status TEXT NOT NULL DEFAULT 'active', -- one of: active, draft, disabled
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK(status IN ('active','draft','disabled')),
+    environment TEXT DEFAULT 'production',
+    active_from DATETIME,              -- nullable: schedule start
+    active_until DATETIME,             -- nullable: schedule end
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL
 );
