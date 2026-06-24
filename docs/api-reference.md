@@ -41,7 +41,7 @@ curl -X POST http://localhost:8080/api/rules \
 
 **Optional fields:** `description`, `default_value`, `status` (defaults to `"active"`)
 
-**Valid types:** `feature_flag`, `decision_tree`, `kill_switch`
+**Valid types:** `feature_flag`, `decision_tree`, `kill_switch`, `composite`, `config`
 
 **Valid statuses:** `active`, `draft`, `disabled`
 
@@ -142,6 +142,13 @@ The `id` in the URL takes precedence over any `id` in the body. You don't need t
 
 Response `200`: Updated rule with incremented `version`.
 
+**Optimistic locking:** Include `version` (the current version you're editing). If the rule has been modified since you loaded it, you get `409 Conflict`:
+```json
+{"error": "version conflict: expected version 3, current version 4"}
+```
+
+Reload, re-apply your changes, and retry.
+
 ---
 
 ### `DELETE /api/rules/:id` — Delete a rule
@@ -183,6 +190,8 @@ Response `200`:
     "→ value: team"
   ],
   "default": false,
+  "reason": "MATCH",
+  "reason_message": "Rule resolved to a leaf value",
   "elapsed": "29µs"
 }
 ```
@@ -190,10 +199,24 @@ Response `200`:
 **Fields explained:**
 - `value`: The result of the evaluation. Can be any JSON type (boolean, string, number, null).
 - `path`: Array of strings showing each decision the engine made. Read top to bottom.
-- `default`: `true` if the engine reached a dead end and returned the rule's default value.
+- `default`: `true` if the engine returned the rule's default value or hit an incomplete branch.
+- `reason`: Canonical reason code. One of `MATCH`, `TREE_INCOMPLETE`, `DEFAULT_VALUE`, `OUTSIDE_SCHEDULE`, `TYPE_MISMATCH`, `ERROR`.
+- `reason_message`: Human-readable description of the reason.
 - `elapsed`: How long the evaluation took (tree walk only, not counting DB fetch).
 
 **Empty context** is valid. Missing fields in conditions evaluate to `false`:
+
+```bash
+curl -X POST http://localhost:8080/api/rules/pricing_tier/evaluate \
+  -H "Content-Type: application/json" \
+  -d '{"context": {}}'
+```
+
+---
+
+## Evaluation Auth
+
+Read endpoints (list rules, get rule, get version) are public. Evaluate endpoints (`POST /api/rules/:id/evaluate`, `POST /api/evaluate`) are public **until the first API key is created**, then they require either a valid JWT or an `X-API-Key` header. This is opt-in auth for backward compatibility (GAP-001).
 
 ```bash
 curl -X POST http://localhost:8080/api/rules/pricing_tier/evaluate \
@@ -295,7 +318,17 @@ Versions are ordered newest first. This is the summary view (no tree JSON). The 
 
 ---
 
-### `POST /api/rules/:id/rollback/:version` — Rollback to a version
+### `GET /api/rules/:id/versions/:version` — Get a full version snapshot
+
+```bash
+curl http://localhost:8080/api/rules/pricing_tier/versions/3
+```
+
+Response `200`: Full rule object at that version (including `tree` JSON).
+
+Error `404` if the version doesn't exist.
+
+---
 
 Creates a **new** version (v+1) that copies the target version's snapshot. Non-destructive: the version chain is preserved.
 
@@ -367,7 +400,7 @@ Response `201`: The imported rule.
 
 ### `POST /api/rules/:id/duplicate` — Duplicate a rule
 
-Creates a copy with `-copy` suffix. If `pricing_tier-copy` already exists, tries `pricing_tier-copy-1`, `pricing_tier-copy-2`, etc. (up to 9 copies).
+Creates a copy with a random `-copy-<hex>` suffix (e.g., `pricing_tier-copy-3f2a`). The suffix prevents collisions without sequential retries.
 
 ```bash
 curl -X POST http://localhost:8080/api/rules/pricing_tier/duplicate
@@ -505,3 +538,130 @@ Strategies: `all_true`, `any_true`, `first_match`, `merge_results`.
 
 Evaluate just like any other rule: `POST /api/rules/:id/evaluate`.
 Nested composites are not allowed (max 1 level deep).
+
+---
+
+## Pagination
+
+All list endpoints use offset pagination (`?limit=50&offset=0`). This is a conscious tradeoff: it is simple and correct for small, low-churn admin datasets (rules, versions, history). Known limitations at scale:
+- **Page drift** — rows inserted mid-pagination can be skipped or duplicated.
+- **Deep-offset cost** — SQLite scans and discards rows to reach a large offset.
+
+For large deployments, migrate `ListRules`/`ListEvalHistory` to keyset/cursor pagination using `updated_at + id` as a stable cursor (results are already ordered by `updated_at DESC`).
+
+---
+
+## Evaluation result contract: `default`
+
+Every evaluation returns a `default` boolean. Callers MUST check it:
+- `default: false` → the rule resolved to a real value; trust `value`.
+- `default: true` → the rule hit an incomplete branch or returned its configured `default_value`; the caller should fall back to its own hardcoded behavior. Inspect `reason` (`TREE_INCOMPLETE`, `DEFAULT_VALUE`, `OUTSIDE_SCHEDULE`, …) for why.
+
+Callers that read only `value` will silently treat `null` as a real answer — a latent integration bug. (A future `?strict=true` query param may return HTTP 422 instead of `null + default` for callers that prefer hard failures.)
+
+---
+
+## Auth Refresh
+
+### `POST /api/auth/refresh` — Renew a JWT before it expires
+
+Send the current (still-valid) token in the `Authorization` header. Returns a fresh token with a new 24-hour expiry.
+
+```bash
+curl -X POST http://localhost:8080/api/auth/refresh \
+  -H "Authorization: Bearer <token>"
+```
+
+Response `200`:
+```json
+{"token": "eyJhbG...", "username": "admin", "role": "admin"}
+```
+
+The client silently calls refresh on any `401` and replays the request (one retry). Proactive refresh runs when the token has < 1 hour left and the user re-focuses the browser.
+
+---
+
+## API Key Management (admin only)
+
+When at least one API key exists, evaluate endpoints (`POST /api/rules/:id/evaluate`, `POST /api/evaluate`) require either a valid JWT or an `X-API-Key` header. Until the first key is created, evaluate stays public (backward compatible).
+
+### `POST /api/admin/api-keys` — Create a key
+
+```bash
+curl -X POST http://localhost:8080/api/admin/api-keys \
+  -H "Authorization: Bearer <admin-token>" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "prod-service"}'
+```
+
+Response `201`:
+```json
+{"key": "ak_live_abcdefghijklmnopqrstuvwxyz123456", "name": "prod-service"}
+```
+
+**The plaintext key is returned only once.** Store it securely; the database holds a bcrypt hash.
+
+### `GET /api/admin/api-keys` — List keys
+
+Returns metadata (name, created_at, last_used_at). The secret is not included.
+
+### `DELETE /api/admin/api-keys/:id` — Revoke a key
+
+---
+
+## Config Convenience Endpoints
+
+`config` rules have dedicated read/eval endpoints outside the rule tree.
+
+### `GET /api/config/:key`
+
+```bash
+curl http://localhost:8080/api/config/checkout_button_color
+```
+
+Response `200`:
+```json
+{"key": "checkout_button_color", "value": "#3b82f6"}
+```
+
+### `POST /api/config/:key/evaluate`
+
+Evaluate a config rule with override-tree resolution. Same `context` format as rule evaluation.
+
+```bash
+curl -X POST http://localhost:8080/api/config/checkout_button_color/evaluate \
+  -H "Content-Type: application/json" \
+  -d '{"context": {"user": {"tier": "premium"}}}'
+```
+
+Response `200`:
+```json
+{"key": "checkout_button_color", "value": "#1d4ed8", "default": false}
+```
+
+---
+
+## Webhook Deliveries (admin only)
+
+### `GET /api/webhooks/:id/deliveries` — Delivery log
+
+```bash
+curl http://localhost:8080/api/webhooks/1/deliveries \
+  -H "Authorization: Bearer <admin-token>"
+```
+
+Response `200`:
+```json
+{
+  "deliveries": [
+    {"id": 1, "event": "rule.updated", "status": "success", "attempts": 1, "created_at": "..."},
+    {"id": 2, "event": "rule.updated", "status": "failed", "attempts": 5, "last_error": "timeout", "created_at": "..."}
+  ]
+}
+```
+
+---
+
+## Async eval-history caveat
+
+> **Eval history is written asynchronously** (fire-and-forget, after the response is sent). Entries may be missing if the server restarts between an evaluation and its history write. This is deliberate — a history-write failure must never fail a successful evaluation. **Do not rely on eval history for billing, compliance, or audit.**
