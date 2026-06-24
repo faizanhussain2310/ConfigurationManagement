@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/faizanhussain/arbiter/pkg/auth"
 )
@@ -103,4 +104,29 @@ func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"users": users})
+}
+
+// RefreshToken handles POST /api/auth/refresh. Accepts a valid or recently-expired
+// token (5-minute grace) via the Authorization header and returns a fresh 24h token.
+func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
+	token := extractToken(r)
+	if token == "" {
+		writeError(w, http.StatusUnauthorized, "missing token")
+		return
+	}
+	claims, err := h.Auth.ValidateTokenWithGrace(token, 5*time.Minute)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "token cannot be refreshed")
+		return
+	}
+	newToken, err := h.Auth.GenerateToken(claims.Username, claims.Role)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to generate token")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"token":    newToken,
+		"username": claims.Username,
+		"role":     claims.Role,
+	})
 }

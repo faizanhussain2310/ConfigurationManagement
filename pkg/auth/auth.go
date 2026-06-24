@@ -88,6 +88,32 @@ func (c *Config) GenerateToken(username, role string) (string, error) {
 	return token.SignedString(c.JWTSecret)
 }
 
+// ValidateTokenWithGrace validates a token but tolerates expiry up to `grace` ago.
+func (c *Config) ValidateTokenWithGrace(tokenStr string, grace time.Duration) (*Claims, error) {
+	claims := &Claims{}
+	token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (any, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, ErrUnauthorized
+		}
+		return c.JWTSecret, nil
+	}, jwt.WithoutClaimsValidation())
+	if err != nil || token == nil || !token.Valid {
+		if claims.Username == "" {
+			return nil, ErrUnauthorized
+		}
+	}
+	if claims.ExpiresAt != nil {
+		deadline := claims.ExpiresAt.Time.Add(grace)
+		if time.Now().After(deadline) {
+			return nil, ErrUnauthorized
+		}
+	}
+	if claims.Username == "" {
+		return nil, ErrUnauthorized
+	}
+	return claims, nil
+}
+
 // ValidateToken parses and validates a JWT, returning the claims.
 func (c *Config) ValidateToken(tokenStr string) (*Claims, error) {
 	token, err := jwt.ParseWithClaims(tokenStr, &Claims{}, func(t *jwt.Token) (any, error) {

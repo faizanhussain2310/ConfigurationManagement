@@ -71,15 +71,23 @@ export interface Webhook {
   created_at: string
 }
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+async function request<T>(path: string, options?: RequestInit, _retried = false): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (authToken) {
     headers['Authorization'] = `Bearer ${authToken}`
   }
-  const res = await fetch(BASE + path, {
-    headers,
-    ...options,
-  })
+  const res = await fetch(BASE + path, { headers, ...options })
+
+  // On 401 for a non-auth route, attempt a single silent refresh + replay.
+  if (res.status === 401 && !path.includes('/auth/') && !_retried) {
+    const refreshed = await tryRefreshToken()
+    if (refreshed) {
+      return request<T>(path, options, true) // replay original request once
+    }
+    setToken(null) // refresh failed → force re-login
+    throw new Error('Session expired')
+  }
+
   const data = await res.json()
   if (!res.ok) {
     if (res.status === 401) {
@@ -88,6 +96,26 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     throw new Error(data.error || `HTTP ${res.status}`)
   }
   return data as T
+}
+
+// Tries to refresh the current token. Returns true on success.
+async function tryRefreshToken(): Promise<boolean> {
+  if (!authToken) return false
+  try {
+    const res = await fetch(BASE + '/auth/refresh', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+    if (!res.ok) return false
+    const data = await res.json()
+    if (data.token) {
+      setToken(data.token)
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
 }
 
 export const api = {
@@ -99,6 +127,8 @@ export const api = {
     }),
 
   me: () => request<{ username: string; role: string; using_default_password?: boolean }>('/auth/me'),
+
+  refresh: () => request<{ token: string; username: string; role: string }>('/auth/refresh', { method: 'POST' }),
 
   register: (username: string, password: string, role: string) =>
     request<User>('/auth/register', {

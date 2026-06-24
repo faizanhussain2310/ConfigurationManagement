@@ -42,6 +42,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Proactive refresh before expiry
+  useEffect(() => {
+    const tokenExpiry = (token: string | null): number | null => {
+      if (!token) return null
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1]))
+        return typeof payload.exp === 'number' ? payload.exp * 1000 : null
+      } catch {
+        return null
+      }
+    }
+
+    const onFocus = async () => {
+      const exp = tokenExpiry(getToken())
+      if (exp && exp - Date.now() < 60 * 60 * 1000) { // < 1h remaining
+        try {
+          await api.refresh()
+        } catch {
+          // refresh failure handled by request() on next API call
+        }
+      }
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [])
+
   const login = useCallback(async (user: string, pass: string) => {
     const data = await api.login(user, pass)
     setToken(data.token)

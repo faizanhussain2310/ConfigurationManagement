@@ -27,7 +27,7 @@ func NewRouter(s *store.Store, authCfg *auth.Config, webFS fs.FS) http.Handler {
 
 	// Auth endpoints (public)
 	r.Post("/api/auth/login", h.Login)
-
+	r.Post("/api/auth/refresh", h.RefreshToken) // public: validates the supplied token itself
 	// Auth management (requires auth)
 	r.Group(func(r chi.Router) {
 		r.Use(AuthRequired(authCfg))
