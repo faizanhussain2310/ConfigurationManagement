@@ -8,6 +8,25 @@ How to set up, run, test, and build Arbiter from source.
 - **Node.js 20+** (`node --version`)
 - **npm 10+** (`npm --version`)
 
+## Testing Strategy
+
+Arbiter follows Go conventions — tests live beside the code they test.
+
+- **Unit tests** — co-located `_test.go` files (`pkg/engine/*_test.go`, `pkg/auth/*_test.go`,
+  `pkg/crypto/*_test.go`). Test one function in isolation; no DB, no HTTP.
+- **Integration tests** — `pkg/store/*_test.go` spin up a real SQLite DB in a temp dir
+  (`store.New(t.TempDir()+"/test.db")`). This is the integration tier.
+- **HTTP/handler tests** — `pkg/api/*_test.go` use `net/http/httptest`.
+- **Frontend tests** — Vitest + React Testing Library under `web/src/**/*.test.tsx`
+  (run `cd web && npm run test`).
+
+A top-level `tests/` directory is intentionally NOT used — that is a Java/JavaScript/Python
+convention, not Go's.
+
+Run everything: `go test ./... -count=1` (backend) and `npm run test` (frontend).
+
+---
+
 ## Project Setup
 
 ```bash

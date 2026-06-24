@@ -229,3 +229,31 @@ On first startup, Arbiter seeds 4 example rules (defined in `pkg/store/seeds.go`
 | `emergency_shutdown` | kill_switch | Simple leaf node (value: false) |
 
 Seeds are Go structs, not loaded from files. The `examples/` folder contains the same rules as reference JSON for humans to read, but the seed logic doesn't read them.
+
+---
+
+## JSON Storage Contract (SQLite TEXT columns)
+
+`tree`, `default_value`, `context`, and `result` are stored as SQLite `TEXT` (SQLite has
+no dedicated JSON column type). Behavior to know:
+
+- **No size limit** is enforced at the DB level (SQLite TEXT is unbounded). Typical rule
+trees are ~1 KB.
+- **`modernc.org/sqlite` returns TEXT as Go `string`**, not `[]byte`. Code must cast
+manually: `r.Tree = json.RawMessage(treeStr)` in `scanRule()` (`pkg/store/sqlite.go`).
+Direct scanning into `json.RawMessage` fails.
+- **Nullable JSON** uses the `sql.NullString` sentinel pattern (`default_value`); nullable
+timestamps use `sql.NullTime` (`active_from`, `active_until`).
+- **Round trip:** Go struct → `json.Marshal` → SQLite TEXT → Go `string` → `json.RawMessage`.
+
+## SQLite concurrency note (OBS-002)
+
+The write pool is capped at 1 connection (`writeDB.SetMaxOpenConns(1)`), so Go's
+`database/sql` serializes writers via its internal channel before SQLite sees them.
+Consequently `?_busy_timeout=5000` essentially never fires within a single process — it
+only matters if a *second OS process* (another Arbiter instance, the `sqlite3` CLI, a
+migration tool) holds a write lock on the same file. `_txlock=immediate` makes
+transactions fail fast at `BEGIN` rather than mid-transaction; both DEFERRED and
+IMMEDIATE commit zero data on contention — IMMEDIATE just fails earlier. (Bounded retry
+for cross-process `SQLITE_BUSY` was added in the data-integrity work — see
+`pkg/store/sqlite.go` `withWriteRetry`.)
