@@ -70,6 +70,7 @@ func NewRouter(s *store.Store, authCfg *auth.Config, webFS fs.FS) http.Handler {
 		r.Get("/", h.GetRule)
 		r.Get("/history", h.GetEvalHistory)
 		r.Get("/versions", h.ListVersions)
+		r.Get("/versions/{version}", h.GetVersion)
 		r.Get("/export", h.ExportRule)
 
 		// Evaluate — opt-in API-key auth

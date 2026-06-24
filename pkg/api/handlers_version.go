@@ -22,8 +22,21 @@ func (h *Handler) ListVersions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"versions": versions})
 }
 
-// RollbackToVersion handles POST /api/rules/:id/rollback/:version.
-func (h *Handler) RollbackToVersion(w http.ResponseWriter, r *http.Request) {
+// GetVersion handles GET /api/rules/:id/versions/:version (public read).
+func (h *Handler) GetVersion(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	version, err := strconv.Atoi(chi.URLParam(r, "version"))
+	if err != nil || version < 1 {
+		writeError(w, http.StatusBadRequest, "invalid version number")
+		return
+	}
+	v, err := h.Store.GetVersion(r.Context(), id, version)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "version not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
 	id := chi.URLParam(r, "id")
 	versionStr := chi.URLParam(r, "version")
 

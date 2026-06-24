@@ -481,3 +481,12 @@ input:focus, select:focus, textarea:focus {
 .id-status.available { color: var(--success, #3fb950); }
 .id-status.taken { color: var(--danger, #f85149); }
 .id-status.checking { color: var(--text-muted, #888); }
+
+/* Diff styles (GAP-022) */
+.diff-row { font-size: 12px; margin: 2px 0; }
+.diff-added { color: var(--success, #3fb950); }
+.diff-removed { color: var(--danger, #f85149); text-decoration: line-through; }
+.diff-path { color: var(--accent, #58a6ff); }
+
+/* Unsaved indicator (GAP-021) */
+.unsaved-indicator { color: var(--warning, #d29922); font-size: 12px; margin-right: 8px; }

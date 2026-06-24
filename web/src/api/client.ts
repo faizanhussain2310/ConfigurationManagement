@@ -172,6 +172,9 @@ export const api = {
   getVersions: (id: string) =>
     request<{ versions: VersionSummary[] }>(`/rules/${id}/versions`),
 
+  getVersion: (id: string, version: number) =>
+    request<Rule>(`/rules/${id}/versions/${version}`),
+
   rollback: (id: string, version: number) =>
     request<Rule>(`/rules/${id}/rollback/${version}`, { method: 'POST' }),
 
