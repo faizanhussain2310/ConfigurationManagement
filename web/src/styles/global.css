@@ -477,3 +477,7 @@ input:focus, select:focus, textarea:focus {
   border: 2px solid var(--bg-primary);
 }
 .banner-warning { background: #d29922; color: #1c1e21; padding: 8px 16px; font-size: 12px; font-weight: 500; text-align: center; border-bottom: 1px solid rgba(0,0,0,0.1); }
+.id-status { font-size: 11px; margin-top: 2px; display: block; }
+.id-status.available { color: var(--success, #3fb950); }
+.id-status.taken { color: var(--danger, #f85149); }
+.id-status.checking { color: var(--text-muted, #888); }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Rule, api } from '../api/client'
 
 interface Props {
@@ -16,6 +16,21 @@ export default function RuleList({ rules, loading, selectedId, onSelect, onRefre
   const [newName, setNewName] = useState('')
   const [newType, setNewType] = useState<string>('feature_flag')
   const [newEnv, setNewEnv] = useState<string>('production')
+  const [idStatus, setIdStatus] = useState<'empty' | 'checking' | 'available' | 'taken'>('empty')
+
+  useEffect(() => {
+    if (!newId.trim()) { setIdStatus('empty'); return }
+    setIdStatus('checking')
+    const timer = setTimeout(async () => {
+      try {
+        await api.getRule(newId.trim())
+        setIdStatus('taken')     // 200 → rule exists
+      } catch {
+        setIdStatus('available') // 404 → free
+      }
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [newId])
 
   const handleCreate = async () => {
     if (!newId.trim() || !newName.trim()) return
@@ -56,6 +71,9 @@ export default function RuleList({ rules, loading, selectedId, onSelect, onRefre
           <div className="form-group">
             <label>ID</label>
             <input value={newId} onChange={e => setNewId(e.target.value)} placeholder="my_feature_flag" style={{ width: '100%' }} />
+            {idStatus === 'checking' && <span className="id-status checking">checking…</span>}
+            {idStatus === 'available' && <span className="id-status available">✓ available</span>}
+            {idStatus === 'taken' && <span className="id-status taken">✗ already taken</span>}
           </div>
           <div className="form-group">
             <label>Name</label>
@@ -67,6 +85,7 @@ export default function RuleList({ rules, loading, selectedId, onSelect, onRefre
               <option value="feature_flag">Feature Flag</option>
               <option value="decision_tree">Decision Tree</option>
               <option value="kill_switch">Kill Switch</option>
+              <option value="config">Config</option>
             </select>
           </div>
           <div className="form-group">

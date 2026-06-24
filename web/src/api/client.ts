@@ -19,7 +19,7 @@ export interface Rule {
   id: string
   name: string
   description: string
-  type: 'feature_flag' | 'decision_tree' | 'kill_switch' | 'composite'
+  type: 'feature_flag' | 'decision_tree' | 'kill_switch' | 'composite' | 'config'
   version: number
   tree: any
   default_value?: any
@@ -197,4 +197,11 @@ export const api = {
 
   deleteWebhook: (id: number) =>
     request<{ status: string }>(`/webhooks/${id}`, { method: 'DELETE' }),
+
+  // Config
+  getConfig: (key: string) => request<{ key: string; value: any }>(`/config/${key}`),
+  evaluateConfig: (key: string, context: Record<string, any> = {}) =>
+    request<{ key: string; value: any; default: boolean }>(`/config/${key}/evaluate`, {
+      method: 'POST', body: JSON.stringify({ context }),
+    }),
 }
