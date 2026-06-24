@@ -1,0 +1,183 @@
+%-------------------------
+% Resume in Latex
+% Author : Faizan Hussain
+%------------------------
+
+\documentclass[letterpaper,11pt]{article}
+
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+\usepackage{fontawesome5}
+\usepackage{multicol}
+\RequirePackage{fontawesome}
+\setlength{\multicolsep}{-3.0pt}
+\setlength{\columnsep}{-1pt}
+\input{glyphtounicode}
+
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Adjust margins
+\addtolength{\oddsidemargin}{-0.6in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1.19in}
+\addtolength{\topmargin}{-.7in}
+\addtolength{\textheight}{1.4in}
+
+\urlstyle{same}
+
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+
+% Sections formatting
+\titleformat{\section}{
+  \vspace{-4pt}\scshape\raggedright\large\bfseries
+}{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
+
+% Ensure that generate pdf is machine readable/ATS parsable
+\pdfgentounicode=1
+
+%-------------------------
+% Custom commands
+\newcommand{\resumeItem}[1]{
+  \item\small{
+    {#1 \vspace{-1pt}}
+  }
+}
+
+\newcommand{\resumeSubheading}[4]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{1.0\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & \textbf{\small #2} \\
+      \textit{\small#3} & \textit{\small #4} \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeProjectHeading}[2]{
+    \item
+    \begin{tabular*}{1.001\textwidth}{l@{\extracolsep{\fill}}r}
+      \small#1 & \textbf{\small #2}\\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeSubItem}[1]{\resumeItem{#1}\vspace{-4pt}}
+
+\renewcommand\labelitemi{$\vcenter{\hbox{\tiny$\bullet$}}$}
+\renewcommand\labelitemii{$\vcenter{\hbox{\tiny$\bullet$}}$}
+
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.0in, label={}]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
+\newcommand{\resumeItemListStart}{\begin{itemize}}
+\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-5pt}}
+
+%-------------------------------------------
+\begin{document}
+
+%----------HEADING----------
+\begin{center}
+    {\Huge \scshape Faizan Hussain} \\ \vspace{4pt}
+    \small \raisebox{-0.1\height}\faPhone\ 8860259776 ~ \href{mailto:faizanhussain2310@gmail.com}{\raisebox{-0.2\height}\faEnvelope\  \underline{faizanhussain2310@gmail.com}} ~ 
+    \href{https://www.linkedin.com/in/faizanhussain2310/}{\raisebox{-0.2\height}\faLinkedin\ \underline{linkedin.com/in/faizanhussain2310}}  ~
+    \href{https://github.com/faizanhussain2310}{\raisebox{-0.2\height}\faGithub\ \underline{github.com/faizanhussain2310}}
+    \vspace{-8pt}
+\end{center}
+
+
+%-----------EDUCATION-----------
+\vspace{-5pt}
+\section{Education}
+\vspace{2pt}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Netaji Subhas University of Technology, India}{Aug 2021 -- June 2025}
+      {B.Tech in Information Technology - 8.31 CGPA}{Delhi, India}
+  \resumeSubHeadingListEnd
+  \vspace{-15pt}
+
+
+%-----------EXPERIENCE-----------
+\section{Experience}
+  \resumeSubHeadingListStart
+
+    \resumeSubheading
+      {PhonePe}{July 2025 -- Present}
+      {Software Development Engineer}{}
+      \resumeItemListStart
+        \resumeItem{Architected a \textbf{Multi-CDN failover system} with real-time failure detection and automatic traffic switching between \textbf{Cloudflare} and \textbf{Akamai}; coordinated \textbf{CDN-edge POST retry logic} with infrastructure team, scoping retries to \textbf{connection-level failures} only — reducing outage recovery from minutes to \textbf{<2 seconds} and recovering \textbf{30\%} of users from intermittent failures.}
+        \resumeItem{Built an end-to-end \textbf{idempotency system} across \textbf{6 critical financial endpoints} using \textbf{Redis distributed locks} (SETNX + TTL), \textbf{request body fingerprinting} (SHA-256), and a \textbf{24h response cache} — eliminating duplicate order executions and double fund debits caused by network retries and CDN failover retriggers.}
+        \resumeItem{Designed a \textbf{Contract-First analytics standardization} system using \textbf{Protobuf schemas} as single source of truth, with a \textbf{CI/CD pipeline} auto-generating platform-specific libraries and a \textbf{BOM} ensuring \textbf{100\% event parity} across iOS and Android for critical financial events.}
+        \resumeItem{Engineered \textbf{fail-safe rate-limiting} using \textbf{token bucket algorithm} to throttle \textbf{database queries} from batch sync jobs during \textbf{peak market hours}, reducing \textbf{peak RU consumption by 70\%} and preventing downstream service degradation.}
+      \resumeItemListEnd
+
+    \resumeSubheading
+      {PhonePe}{January 2025 -- June 2025}
+      {Software Development Engineer Intern}{}
+      \resumeItemListStart
+        \resumeItem{Built \textbf{Swaggen}, a \textbf{cross-platform CLI tool} using \textbf{Java}, \textbf{Python}, and \textbf{OpenAPI Generator} to automate \textbf{service-layer code generation} from API specs, improving \textbf{developer productivity} by 20\% across teams.}
+        \resumeItem{Implemented \textbf{dynamic runtime configuration management} to enable \textbf{feature toggles} and \textbf{config updates} without \textbf{service redeployment}, improving \textbf{rollout safety} and \textbf{operational agility}.}
+      \resumeItemListEnd
+    
+  \resumeSubHeadingListEnd
+\vspace{-12pt}
+
+%-----------PROJECTS-----------
+\section{Projects}
+    \vspace{-2pt}
+    \resumeSubHeadingListStart
+      \resumeProjectHeading
+          {\textbf{\href{https://github.com/faizanhussain2310/GoRedis}{GoRedis \raisebox{-0.1\height}\faExternalLink}} $|$ \emph{Go, RESP Protocol, Distributed Systems}}{}
+          \resumeItemListStart
+            \resumeItem{Built a \textbf{Redis-compatible in-memory datastore} in \textbf{Go} implementing the full \textbf{RESP protocol} with \textbf{97+ commands}, supporting \textbf{Strings, Lists, Sets, Hashes, Sorted Sets}, \textbf{Bloom Filters}, \textbf{HyperLogLog}, \textbf{Geospatial indexes}, and \textbf{Lua scripting} — achieving \textbf{100K+ ops/sec} pipelined with \textbf{zero external dependencies}.}
+            \resumeItem{Implemented \textbf{Master-Replica replication} with \textbf{PSYNC protocol} and \textbf{Sentinel-based HA} with \textbf{quorum-based leader election}, automatic failover, \textbf{ACID transactions} (WATCH/MULTI/EXEC), \textbf{Pub/Sub}, and \textbf{dual persistence} via \textbf{AOF} (background rewriting) and \textbf{RDB snapshots}.}
+          \resumeItemListEnd
+          \vspace{-10pt}
+          
+      \resumeProjectHeading
+          {\textbf{\href{https://github.com/faizanhussain2310/ConfigurationManagement}{Arbiter \raisebox{-0.1\height}\faExternalLink}} $|$ \emph{Go, SQLite, React, WebAssembly, Docker}}{}
+          \resumeItemListStart
+            \resumeItem{Designed a \textbf{unified rule engine} for \textbf{feature flags}, \textbf{decision trees}, and \textbf{percentage rollouts} in \textbf{Go} with a recursive tree evaluator, \textbf{10 operators}, composite rules with \textbf{DFS cycle detection}, and deterministic rollouts via \textbf{FNV-1a hashing} — shipped as a \textbf{single binary} with embedded \textbf{React dashboard}.}
+            \resumeItem{Implemented \textbf{SQLite WAL-mode} with \textbf{two-pool architecture} (1 writer, 4 concurrent readers), \textbf{atomic versioning} with non-destructive rollback, \textbf{JWT auth/RBAC} (3 tiers), and \textbf{HMAC-SHA256 webhooks}; compiled same engine to \textbf{WebAssembly} for \textbf{5000x latency reduction} vs HTTP.}
+          \resumeItemListEnd
+    \resumeSubHeadingListEnd
+\vspace{-15pt}
+
+%-----------TECHNICAL SKILLS-----------
+\vspace{8pt}
+\section{Technical Skills}
+\vspace{2pt}
+ \begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item{
+     \textbf{Languages}{: Go, Java, Swift, Python, C++, SQL \vspace{3pt}} \\ 
+     \textbf{Databases \& Storage}{: Redis, PostgreSQL, SQLite, MongoDB \vspace{3pt}} \\
+     \textbf{Technologies}{: REST APIs, Protobuf, Docker, CI/CD, WebAssembly, OpenAPI, Git \vspace{3pt}} \\
+     \textbf{Concepts}{: Distributed Systems, CDN Architecture, Idempotency, Rate Limiting, High Availability, RBAC} \\
+    }}
+ \end{itemize}
+ \vspace{-16pt}
+
+%-----------ACHIEVEMENTS-----------
+\vspace{4pt}
+\section{Achievements}
+\vspace{2pt}
+    \begin{itemize}[parsep=2pt, itemsep=-5pt]
+        \item \textbf{ICPC Asia Kanpur Regional 2024} — \textbf{All India Rank 31} \href{https://drive.google.com/file/d/1kqqsyVUYsBkVdx4Iet8wBeHfWp0Foefj/view}{\underline{\color{blue} Certificate}} \vspace{3pt}
+        \item \href{https://leetcode.com/faizanhussain2310/}{\underline{LeetCode}} \textbf{Guardian} (\textbf{2300}) $\;\cdot\;$ \href{https://codeforces.com/profile/faizanhussain123}{\underline{Codeforces}} \textbf{Expert} (\textbf{1671}) $\;\cdot\;$ \href{https://www.codechef.com/users/faizan2310}{\underline{CodeChef}} \textbf{4-Star} (\textbf{1968}) \vspace{3pt}
+        \item \textbf{Semi Finalist} \& \textbf{``The Titan'' (Top 75)} — \textbf{HackOn with Amazon} Season 4 \href{https://drive.google.com/file/d/1FvtnMIK3hV3D6ffcODnHwpdBGDKGiek_/view}{\underline{\color{blue} Certificate}} \vspace{3pt}
+        \item \textbf{Global Rank 361} (AIR 50) — Codeforces Round 835 ~|~ \textbf{Global Rank 320} (AIR 75) — LeetCode Weekly 400
+    \end{itemize}
+
+\end{document}

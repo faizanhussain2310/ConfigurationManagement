@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(gstack-upgrade)",
+      "Bash(go mod:*)",
+      "Bash(go get:*)",
+      "Bash(go build:*)",
+      "Bash(npm install:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npm run:*)",
+      "Bash(go test:*)",
+      "Bash(gh auth:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(grep:*)",
+      "Bash(find /Users/faizan.hussain/Documents/PersonalProjects/Backend/ConfigurationManagement/web/src -name *toast* -o -name *error* -o -name *dialog*)",
+      "Bash(find . -type f \\\\\\(-name *.go -o -name *.tsx \\\\\\) ! -path ./node_modules/* ! -path ./.* -newer README.md)",
+      "Bash(git push:*)",
+      "Bash(git rm:*)"
+    ]
+  }
+}

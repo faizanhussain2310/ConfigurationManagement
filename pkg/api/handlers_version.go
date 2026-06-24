@@ -37,6 +37,9 @@ func (h *Handler) GetVersion(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, v)
 }
+
+// RollbackToVersion handles POST /api/rules/:id/rollback/:version.
+func (h *Handler) RollbackToVersion(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	versionStr := chi.URLParam(r, "version")
 
