@@ -26,6 +26,7 @@ var validRuleTypes = map[string]bool{
 	"decision_tree": true,
 	"kill_switch":   true,
 	"composite":     true,
+	"config":        true,
 }
 
 var validStatuses = map[string]bool{
@@ -55,6 +56,15 @@ func ValidateRule(r *Rule) error {
 	// Composite rules have a different tree format (ComposeConfig)
 	if r.Type == "composite" {
 		return ValidateCompositeTree(r.Tree)
+	}
+
+	// Config rules require a typed default value; their tree is an optional override
+	// (a leaf sentinel when there's no override). Validate the tree as a normal node.
+	if r.Type == "config" {
+		if len(r.DefaultValue) == 0 || string(r.DefaultValue) == "null" {
+			return fmt.Errorf("config rule requires a default_value")
+		}
+		// fall through to normal node validation below
 	}
 
 	var root Node

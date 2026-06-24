@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS rules (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT DEFAULT '',
-    type TEXT NOT NULL CHECK (type IN ('feature_flag', 'decision_tree', 'kill_switch', 'composite')),
+    type TEXT NOT NULL CHECK (type IN ('feature_flag', 'decision_tree', 'kill_switch', 'composite', 'config')),
     version INTEGER NOT NULL DEFAULT 1,
     tree TEXT NOT NULL,
     default_value TEXT,

@@ -108,6 +108,16 @@ func NewRouter(s *store.Store, authCfg *auth.Config, webFS fs.FS) http.Handler {
 		r.Delete("/api/admin/api-keys/{id}", h.DeleteAPIKey)
 	})
 
+	// Config convenience endpoints (read). Same opt-in API-key gate as evaluate.
+	r.Route("/api/config/{key}", func(r chi.Router) {
+		r.Group(func(r chi.Router) {
+			r.Use(APIKeyOrPublic(s, authCfg))
+			r.Get("/", h.GetConfig)
+			r.Get("/evaluate", h.EvaluateConfig)
+			r.Post("/evaluate", h.EvaluateConfig)
+		})
+	})
+
 	// SPA fallback: serve static files from embedded web/dist,
 	// and return index.html for any non-API, non-static path.
 	if webFS != nil {
