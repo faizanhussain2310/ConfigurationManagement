@@ -202,6 +202,12 @@ func (s *Store) UpdateRule(ctx context.Context, r *engine.Rule, modifiedBy strin
 		return fmt.Errorf("rule not found: %w", err)
 	}
 
+	// Optimistic locking (GAP-003): if the caller supplied a version (>0) and it
+	// doesn't match the current row, someone else updated in between.
+	if r.Version > 0 && r.Version != currentVersion {
+		return ErrVersionConflict
+	}
+
 	newVersion := currentVersion + 1
 	now := time.Now().UTC()
 
@@ -209,16 +215,20 @@ func (s *Store) UpdateRule(ctx context.Context, r *engine.Rule, modifiedBy strin
 		r.Environment = "production"
 	}
 
-	_, err = tx.ExecContext(ctx,
+	res, err := tx.ExecContext(ctx,
 		`UPDATE rules SET name=?, description=?, type=?, version=?, tree=?, default_value=?, status=?, environment=?, active_from=?, active_until=?, updated_at=?
-		 WHERE id=?`,
+		 WHERE id=? AND version=?`,
 		r.Name, r.Description, r.Type, newVersion,
 		string(r.Tree), nullableString(r.DefaultValue),
 		r.Status, r.Environment, nullableTime(r.ActiveFrom), nullableTime(r.ActiveUntil),
-		now, r.ID,
+		now, r.ID, currentVersion,
 	)
 	if err != nil {
 		return fmt.Errorf("update rule: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		// Row changed between SELECT and UPDATE (race) → treat as conflict.
+		return ErrVersionConflict
 	}
 
 	_, err = tx.ExecContext(ctx,

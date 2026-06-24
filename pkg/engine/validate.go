@@ -62,7 +62,18 @@ func ValidateRule(r *Rule) error {
 		return fmt.Errorf("invalid tree JSON: %w", err)
 	}
 
-	return validateNode(&root, 0)
+	if err := validateNode(&root, 0); err != nil {
+		return err
+	}
+
+	// Completeness is enforced only when activating. Drafts may be incomplete so
+	// users can save work-in-progress trees (GAP-005).
+	if r.Status == "active" {
+		if err := validateCompleteness(&root, 0); err != nil {
+			return fmt.Errorf("rule cannot be activated with an incomplete tree: %w", err)
+		}
+	}
+	return nil
 }
 
 // validateNode recursively validates a tree node.
@@ -95,6 +106,30 @@ func validateNode(n *Node, depth int) error {
 	}
 
 	return nil
+}
+
+// validateCompleteness walks the tree and errors if any branch node is missing a
+// condition, then, or else. Leaf nodes (with a value) are always complete.
+func validateCompleteness(n *Node, depth int) error {
+	if depth > MaxTreeDepth {
+		return fmt.Errorf("tree exceeds maximum depth of %d", MaxTreeDepth)
+	}
+	if n.IsLeaf() {
+		return nil
+	}
+	if n.Condition == nil {
+		return fmt.Errorf("branch node is missing a condition")
+	}
+	if n.Then == nil {
+		return fmt.Errorf("branch node is missing a 'then' child")
+	}
+	if n.Else == nil {
+		return fmt.Errorf("branch node is missing an 'else' child")
+	}
+	if err := validateCompleteness(n.Then, depth+1); err != nil {
+		return err
+	}
+	return validateCompleteness(n.Else, depth+1)
 }
 
 // validateCondition validates a condition (single or combinator).

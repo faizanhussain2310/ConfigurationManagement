@@ -1,36 +1,24 @@
 package api
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 )
 
-// DuplicateRule handles POST /api/rules/:id/duplicate.
+// DuplicateRule handles POST /api/rules/:id/duplicate. Generates a collision-resistant
+// copy ID in O(1) with no probing loop (GAP-027).
 func (h *Handler) DuplicateRule(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	newID := id + "-copy"
 
-	// Check if copy ID already exists, append number if needed
-	for i := 0; ; i++ {
-		candidateID := newID
-		if i > 0 {
-			candidateID = newID + "-" + string(rune('0'+i))
-		}
-		exists, err := h.Store.RuleExists(r.Context(), candidateID)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		if !exists {
-			newID = candidateID
-			break
-		}
-		if i > 9 {
-			writeError(w, http.StatusConflict, "too many copies exist")
-			return
-		}
+	b := make([]byte, 4)
+	if _, err := rand.Read(b); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to generate copy id")
+		return
 	}
+	newID := id + "-copy-" + hex.EncodeToString(b) // e.g. pricing_tier-copy-a3f9b2c1
 
 	rule, err := h.Store.DuplicateRule(r.Context(), id, newID, getUsername(r))
 	if err != nil {

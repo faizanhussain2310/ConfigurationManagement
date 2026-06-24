@@ -154,6 +154,10 @@ func (h *Handler) UpdateRule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.Store.UpdateRule(r.Context(), &rule, getUsername(r)); err != nil {
+		if errors.Is(err, store.ErrVersionConflict) {
+			writeError(w, http.StatusConflict, "rule was modified by another user; reload and retry")
+			return
+		}
 		if errors.Is(err, sql.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "rule not found")
 			return
